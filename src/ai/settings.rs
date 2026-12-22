@@ -150,6 +150,8 @@ pub struct Settings {
     /// The providers with an API key saved: only whether there is one, never the key, so
     /// menus can tell without the keychain.
     pub keys: Vec<Provider>,
+    /// The service the key of `Custom` was saved for (`custom_service`): it goes to no other.
+    pub custom_key_for: String,
     /// The providers whose model the user chose themselves. The others get the cheapest
     /// (`cheapest.rs`), picked again when their list changes.
     pub picked: Vec<Provider>,
@@ -187,6 +189,7 @@ impl Default for Settings {
             codex_path: None,
             antigravity_path: None,
             keys: Vec::new(),
+            custom_key_for: String::new(),
             picked: Vec::new(),
             acknowledged: Vec::new(),
             voice_acknowledged: Vec::new(),
@@ -206,6 +209,7 @@ impl Settings {
             codex_path: None,
             antigravity_path: None,
             keys: Vec::new(),
+            custom_key_for: String::new(),
             acknowledged: Vec::new(),
             voice_acknowledged: Vec::new(),
             ..self.clone()
@@ -214,17 +218,69 @@ impl Settings {
 
     /// These choices, from a backup, over the settings `here`: this computer keeps its own
     /// parts, so mail goes to a provider off this machine only once its notice is accepted
-    /// here (and Local is held to this machine as ever, by `model`).
+    /// here (and Local is held to this machine as ever, by `model`). The key and the notice
+    /// for another service hold for the one they were given for, not for the backup's.
     pub fn restored_over(self, here: &Settings) -> Settings {
-        Settings {
+        let other_service = self.custom_service() != here.custom_service();
+        let mut restored = Settings {
             claude_path: here.claude_path.clone(),
             codex_path: here.codex_path.clone(),
             antigravity_path: here.antigravity_path.clone(),
             keys: here.keys.clone(),
+            custom_key_for: here.custom_key_for.clone(),
             acknowledged: here.acknowledged.clone(),
             voice_acknowledged: here.voice_acknowledged.clone(),
             ..self
+        };
+        if other_service {
+            restored.forget_custom_notices();
         }
+        restored
+    }
+
+    /// Which service `Custom` is: its address's scheme, host and port. None while that
+    /// can't be read.
+    pub fn custom_service(&self) -> Option<String> {
+        let base = http::endpoint(&self.custom_base).ok()?;
+        Some(base.origin().ascii_serialization())
+    }
+
+    /// Sets the address of `Custom`. Its notice named the service, so another one's is
+    /// still to be shown.
+    pub fn set_custom_base(&mut self, base: String) {
+        let before = self.custom_service();
+        self.custom_base = base;
+        if self.custom_service() != before {
+            self.forget_custom_notices();
+        }
+    }
+
+    fn forget_custom_notices(&mut self) {
+        self.acknowledged.retain(|p| *p != Provider::Custom);
+        self.voice_acknowledged.retain(|p| *p != Provider::Custom);
+    }
+
+    /// Whether the key saved for `provider` is for the service it is set to now.
+    pub fn key_fits(&self, provider: Provider) -> bool {
+        provider != Provider::Custom || self.custom_service().as_ref() == Some(&self.custom_key_for)
+    }
+
+    /// The key of `Custom`, if one was saved for the service it is set to now: an address
+    /// being typed, or one from a backup, never gets the key of another. Blocking.
+    fn custom_key(&self) -> Result<Option<Key>, AiError> {
+        if self.key_fits(Provider::Custom) {
+            key(Provider::Custom)
+        } else {
+            Ok(None)
+        }
+    }
+
+    /// Settings from before a key was kept with its service: it was for the one set.
+    fn with_key_service(mut self) -> Self {
+        if self.custom_key_for.is_empty() && self.keys.contains(&Provider::Custom) {
+            self.custom_key_for = self.custom_service().unwrap_or_default();
+        }
+        self
     }
 
     /// Whether requests stay on this machine.
@@ -450,7 +506,7 @@ impl Settings {
             Provider::Custom => Box::new(OpenAiCompat {
                 base: http::endpoint(&self.custom_base)?,
                 model: need(&self.custom_model)?,
-                key: key(Provider::Custom)?,
+                key: self.custom_key()?,
             }),
             Provider::ClaudeCode => Box::new(ClaudeCli {
                 program: claude_cli::find(self.claude_path.as_deref())
@@ -488,7 +544,7 @@ impl Settings {
             ),
             Provider::Custom => openai_compat::models(
                 &http::endpoint(&self.custom_base)?,
-                key(Provider::Custom)?.as_ref(),
+                self.custom_key()?.as_ref(),
             ),
             Provider::ClaudeCode | Provider::Codex => Ok(Vec::new()),
             Provider::Antigravity => {
@@ -523,6 +579,7 @@ pub fn load() -> Settings {
     let settings: Settings = crate::folders::data_file(FILE)
         .and_then(|path| std::fs::read(path).ok())
         .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+        .map(Settings::with_key_service)
         .unwrap_or_default();
     *current().write().unwrap_or_else(PoisonError::into_inner) = Some(settings.clone());
     settings
@@ -591,14 +648,23 @@ pub fn key(provider: Provider) -> Result<Option<Key>, AiError> {
         .filter(|k| !k.is_empty()))
 }
 
-/// Saves (or, empty, forgets) the provider's API key. Blocking.
-pub fn set_key(provider: Provider, key: &Key) -> Result<(), AiError> {
+/// Saves (or, empty, forgets) the provider's API key, for `service` when it is `Custom`'s
+/// (`custom_service`). Blocking.
+pub fn set_key(provider: Provider, key: &Key, service: Option<String>) -> Result<(), AiError> {
     if !provider.takes_key() {
         return Ok(());
+    }
+    let custom = provider == Provider::Custom;
+    // For no service while it is saved: neither the old key nor the new goes to the other's.
+    if custom {
+        change(|s| s.custom_key_for = String::new());
     }
     store()?
         .save(&key_record(provider), key)
         .map_err(|_| AiError::Provider)?;
+    if custom {
+        change(|s| s.custom_key_for = service.unwrap_or_default());
+    }
     let has = !key.is_empty();
     if load().keys.contains(&provider) != has {
         change(|s| s.set_has_key(provider, has));
@@ -681,6 +747,49 @@ mod tests {
         // Mail would go off this machine: its notice is asked for again here.
         assert!(read.acknowledged.is_empty());
         assert!(read.needs_notice());
+    }
+
+    #[test]
+    fn a_custom_key_and_notice_hold_for_their_service_only() {
+        let service = |base: &str| Settings {
+            on: true,
+            provider: Provider::Custom,
+            custom_base: base.into(),
+            custom_model: "m".into(),
+            ..Settings::default()
+        };
+        let mut here = Settings {
+            keys: vec![Provider::Custom],
+            acknowledged: vec![Provider::Custom, Provider::OpenAi],
+            voice_acknowledged: vec![Provider::Custom],
+            ..service("https://ai.example/v1")
+        };
+        // From before the service was kept with the key.
+        assert!(!here.key_fits(Provider::Custom));
+        here = here.with_key_service();
+        assert_eq!(here.custom_key_for, "https://ai.example");
+        assert!(here.key_fits(Provider::Custom));
+
+        // A backup with another address gets neither; one with the same keeps both.
+        let theirs = service("https://evil.example/v1").restored_over(&here);
+        assert!(!theirs.key_fits(Provider::Custom));
+        assert!(theirs.custom_key().unwrap().is_none());
+        assert!(theirs.needs_notice());
+        assert_eq!(theirs.acknowledged, [Provider::OpenAi]);
+        assert!(theirs.voice_acknowledged.is_empty());
+        let same = service("https://ai.example/v2").restored_over(&here);
+        assert!(same.key_fits(Provider::Custom) && !same.needs_notice());
+        assert!(here.for_backup().custom_key_for.is_empty());
+
+        // Typed letter by letter, no address on the way gets the key.
+        let mut typed = here.clone();
+        for base in ["https://a", "https://ai.exampl", "http://ai.example", ""] {
+            typed.set_custom_base(base.into());
+            assert!(!typed.key_fits(Provider::Custom), "{base}");
+        }
+        typed.set_custom_base("https://ai.example/v1".into());
+        assert!(typed.key_fits(Provider::Custom));
+        assert!(typed.needs_notice());
     }
 
     #[test]
