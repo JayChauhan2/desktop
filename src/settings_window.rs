@@ -6607,7 +6607,6 @@ impl SettingsWindow {
         cx.notify();
     }
 
-    /// Takes `address` off the account shown's aliases, and saves it.
     /// Settings › Composing › Addresses: the Default pill on the address new mail from
     /// `account` starts from, Make default on the others. `id` names the button (and its
     /// keyboard stop).
@@ -6660,6 +6659,7 @@ impl SettingsWindow {
         });
     }
 
+    /// Takes `address` off the account shown's aliases, and saves it.
     fn remove_alias(&mut self, account: String, address: String, cx: &mut Context<Self>) {
         self.set(cx, move |n| {
             if let Some(entry) = n.settings.accounts.iter_mut().find(|a| a.id == account) {
