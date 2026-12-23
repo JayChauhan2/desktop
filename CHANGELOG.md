@@ -28,6 +28,7 @@
 - **Windows checks attachments you save.** A file saved from an email wasn't marked as coming from the internet, so Windows opened it as if it were made on your computer. It is now marked as a browser's downloads are: SmartScreen checks programs before they run, and Office opens documents in Protected View. Thanks, [kurrat](https://github.com/kurrat), for the report.
 - **Drafts no longer shows a number when it's empty.** Gmail can go on counting a draft that was sent or deleted, so a 1 stayed beside Drafts, and came back after you opened it. The number now matches what Drafts lists.
 - **Antigravity works for writing help when you use MCP servers or hooks.** Nimbra refused to run it if you had any set up, even its own MCP server. It now runs Antigravity without them, and without your plugins, whose hooks and servers weren't checked before. Thanks, [quangtm08](https://github.com/quangtm08), for the report.
+- **Resizing a message window on Windows no longer closes Nimbra.** Dragging the edge of a window that was still loading its email could make the app quit. Thanks, [kurrat](https://github.com/kurrat).
 
 ## [0.1.83] - 2026-12-23
 
