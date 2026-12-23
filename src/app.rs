@@ -172,6 +172,7 @@ use list::*;
 mod space_menu;
 #[path = "space_sheet.rs"]
 mod space_sheet;
+pub(crate) use space_sheet::sheet_bindings as space_sheet_bindings;
 #[path = "space_swipe.rs"]
 mod space_swipe;
 #[path = "spaces.rs"]

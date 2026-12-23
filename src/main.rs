@@ -710,6 +710,7 @@ pub fn apply_shortcuts(cx: &mut App) {
     input::bind_keys(cx);
     cx.bind_keys(app::compose_pill_bindings());
     cx.bind_keys(app::label_sheet_bindings());
+    cx.bind_keys(app::space_sheet_bindings());
     cx.bind_keys(app::account_link_bindings());
     cx.bind_keys(app::settings_key_bindings());
     // Tab into the open conversation and through it; before the table, as below.
@@ -1048,6 +1049,7 @@ mod tests {
         let mut keymap = Keymap::new(input::bindings());
         keymap.add_bindings(app::compose_pill_bindings());
         keymap.add_bindings(app::label_sheet_bindings());
+        keymap.add_bindings(app::space_sheet_bindings());
         keymap.add_bindings(app::reader_key_bindings());
         keymap.add_bindings(shortcuts::bindings(&Default::default()));
         keymap.add_bindings(fixed_bindings());

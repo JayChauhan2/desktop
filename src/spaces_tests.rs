@@ -377,6 +377,74 @@ fn an_empty_space_is_shown_empty_until_accounts_move_in() {
 }
 
 #[test]
+fn a_new_space_is_made_from_the_keyboard_alone() {
+    use super::space_sheet::Stop;
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx, _, _) = launched_in_spaces(&mut app);
+    nimbra.update(cx, |n, cx| n.open_space_sheet(None, cx));
+    cx.run_until_parked();
+    let on = |cx: &mut gpui::VisualTestContext, stop: Stop| {
+        frames(cx, 1);
+        cx.update(|window, cx| {
+            let sheet = nimbra.read(cx).space_sheet.as_ref().expect("the sheet");
+            sheet.stop(stop, cx).is_focused(window)
+        })
+    };
+    // Without a name there is no Create to go to: back from the name is Cancel.
+    cx.simulate_keystrokes("shift-tab");
+    assert!(on(cx, Stop::Cancel));
+    cx.simulate_keystrokes("tab");
+    assert!(on(cx, Stop::Name));
+    cx.simulate_input("Family");
+    // The icons: the arrows pick, → along the row and ↓ to the one below.
+    cx.simulate_keystrokes("tab");
+    assert!(on(cx, Stop::Icon));
+    cx.simulate_keystrokes("right");
+    assert!(on(cx, Stop::Icon), "the focus follows the picked icon");
+    cx.simulate_keystrokes("down");
+    assert!(on(cx, Stop::Icon));
+    // The colours: ← to none, then → to the first.
+    cx.simulate_keystrokes("tab");
+    assert!(on(cx, Stop::Color));
+    for _ in 0..nimbra_core::label_colors::PALETTE.len() + 1 {
+        cx.simulate_keystrokes("left");
+    }
+    cx.simulate_keystrokes("right");
+    assert!(on(cx, Stop::Color));
+    // The accounts: ↓ goes to the last, Space ticks it, and Return creates.
+    cx.simulate_keystrokes("tab");
+    assert!(on(cx, Stop::Account(0)));
+    cx.simulate_keystrokes("down down down");
+    assert!(on(cx, Stop::Account(2)));
+    cx.simulate_keystrokes("space");
+    cx.update(|window, cx| {
+        let up = gpui::KeyUpEvent {
+            keystroke: gpui::Keystroke::parse("space").expect("a key"),
+        };
+        window.dispatch_event(gpui::PlatformInput::KeyUp(up), cx);
+    });
+    cx.simulate_keystrokes("tab tab");
+    assert!(on(cx, Stop::Create), "Create, now that it has a name");
+    cx.simulate_keystrokes("shift-tab shift-tab");
+    assert!(on(cx, Stop::Account(2)));
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    nimbra.read_with(cx, |n, _| {
+        assert!(n.space_sheet.is_none());
+        let made = n.settings.spaces.last().expect("a Space");
+        assert_eq!(made.name, "Family");
+        // One along the first row, then one row of eight down.
+        assert_eq!(made.icon.as_deref(), Some(super::spaces::ICONS[8]));
+        assert_eq!(
+            made.color.as_deref(),
+            Some(nimbra_core::label_colors::PALETTE[0].1)
+        );
+        assert_eq!(n.settings.space_of(&ids[2]), made.id);
+        assert_ne!(n.settings.space_of(&ids[0]), made.id);
+    });
+}
+
+#[test]
 fn new_space_takes_the_keyboard_and_creates_with_the_accounts_ticked() {
     let mut app = gpui::TestAppContext::single();
     let (_one, ids, nimbra, cx, _, _) = launched_in_spaces(&mut app);
