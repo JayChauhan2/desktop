@@ -6004,6 +6004,17 @@ impl SettingsWindow {
             n.settings.space_next_unread,
             n.settings.attachments_above,
         );
+        // Only with several accounts can the same email be there twice.
+        let duplicates = setting!(
+            Reading,
+            "deduplicate-mail",
+            "settings-deduplicate-mail",
+            "settings-deduplicate-mail-detail",
+            keywords = ["duplicates", "deduplicate", "forwarded", "all inboxes"],
+            available = |n| n.settings.on_accounts().count() > 1,
+        );
+        let combined = n.look.deduplicate_mail;
+        let duplicates_shown = duplicates.is_available(n);
         let mark_label = setting!(
             Reading,
             "mark",
@@ -6061,7 +6072,17 @@ impl SettingsWindow {
                 |n, i| n.settings.attachments_above = i == 1,
             ),
         );
-        let rows = vec![
+        let duplicates_row = duplicates_shown.then(|| {
+            self.setting_row(t, duplicates, |id| {
+                switch(t, id, combined)
+                    .stop(self.stops.get(id, cx).round(10.5), t)
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.owner
+                            .update(cx, |n, cx| n.set_deduplicate_mail(!combined, cx));
+                    }))
+            })
+        });
+        let mut rows = vec![
             mark_row,
             self.toggle(
                 t,
@@ -6122,6 +6143,7 @@ impl SettingsWindow {
             ),
             files_row,
         ];
+        rows.extend(duplicates_row);
         let mut out = vec![group(t, None, rows)];
         out.extend(self.images_from(t, cx));
         out

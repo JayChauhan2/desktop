@@ -8,11 +8,13 @@
 - **Nimbra's widgets for the Mac's desktop.** On macOS 14 or later, right-click the desktop, choose Edit Widgets and look for Nimbra: Unread, Accounts and Inbox show your unread mail and newest conversations, and a click opens them. macOS keeps its own copy of what a widget shows, so with the Inbox widget, senders and subjects are kept outside Nimbra's encrypted store. Thanks, [corentinclichy](https://github.com/corentinclichy).
 - **Inbox categories on every account.** Pick them for each account in Settings › Accounts: People, Notifications and Newsletters, or Important and Other, each with its unread count in the sidebar, and be notified only for important mail if you like. Always show in…, in a message's ⋯ menu, puts a sender's mail in the category you choose. Gmail's own categories now go by these names too, with Social under Notifications, and nothing moves in Gmail itself unless you turn on Sort on Gmail too. Thanks, [kwinchester531](https://github.com/kwinchester531).
 - **Attachments above the message.** Settings › Reading › Show attachments can put an email's files between its sender and its text, so a long email no longer hides them at its end. More than two rows fold behind a button that shows the rest. Thanks, [kwinchester531](https://github.com/kwinchester531).
+- **Combine duplicate emails.** When the same email reaches several of your accounts, All inboxes can show it as one row and alert you once. What you do to it, such as Done, Delete, read or a star, applies to every copy, and one Undo brings them all back. Off by default: turn it on in Settings › Reading, with two or more accounts. Thanks, [Tsopic](https://github.com/Tsopic).
 
 ### Changed
 
 - **New mail arrives at once on your other accounts too.** Only the account you were looking at heard of new mail the moment it came; the others waited for their next check, up to 30 seconds with the default setting. Now up to five accounts, the one shown among them, hear at once where their server can say so (IMAP and JMAP), and so do their notifications. Gmail accounts, and any past the fifth, are checked as often as you set in Settings, as before. Thanks, [MDrueke](https://github.com/MDrueke).
 - **A row keeps saying Draft after an answer comes in.** The list said Draft only while the draft was the latest message, so one you had started was easy to forget once someone wrote back. It now says so until the draft is sent or deleted. Thanks, [corentinclichy](https://github.com/corentinclichy).
+- **Make a Space from the keyboard alone.** In New Space and Edit Space, Tab now goes through the icons, the colors, the accounts and the buttons. The arrows pick an icon or a color and move between accounts, Space ticks one, and Enter creates or saves.
 
 ### Fixed
 

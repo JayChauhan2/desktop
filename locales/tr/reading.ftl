@@ -276,3 +276,5 @@ reading-more-files-a11y =
        *[other] { $n } ek daha göster
     }
 reading-labels-a11y = Etiketler
+
+reading-also-in = Şurada da var: { $accounts }

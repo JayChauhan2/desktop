@@ -276,3 +276,5 @@ reading-more-files-a11y =
        *[other] { $n } további melléklet megjelenítése
     }
 reading-labels-a11y = Címkék
+
+reading-also-in = Itt is: { $accounts }

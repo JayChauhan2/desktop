@@ -302,6 +302,8 @@ settings-newest-first = Neueste Nachricht zuerst
 settings-newest-first-detail = Konversationen öffnen mit der neuesten Nachricht oben.
 settings-conversations = Nachrichten zu Konversationen gruppieren
 settings-conversations-detail = Antworten stehen zusammen in einer Zeile. Aus, zeigt die Liste jede E-Mail einzeln.
+settings-deduplicate-mail = Doppelte E-Mails zusammenfassen
+settings-deduplicate-mail-detail = Wenn dieselbe E-Mail in mehreren deiner Konten ankommt, zeigt „Alle Posteingänge“ sie als eine Zeile, und du wirst nur einmal benachrichtigt. Was du damit machst, gilt für jede Kopie.
 settings-pictures = Profilbilder
 
 # The mail text size's names, in Settings and over each message.

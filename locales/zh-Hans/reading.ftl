@@ -266,3 +266,5 @@ reading-more-files-a11y =
        *[other] 显示另外 { $n } 个附件
     }
 reading-labels-a11y = 标签
+
+reading-also-in = 同时位于 { $accounts }

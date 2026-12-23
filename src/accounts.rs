@@ -556,6 +556,10 @@ impl Nimbra {
             });
         }
         self.cache.insert(mailbox, mails.clone());
+        let (mails, overlap) = self.deduplicate_rows(mailbox, mails);
+        if mailbox == View::ALL_INBOXES {
+            self.duplicate_unread_overlap = overlap;
+        }
         self.mailbox = mailbox;
         self.done = vec![false; mails.len()];
         self.mails = mails;
@@ -1175,6 +1179,7 @@ impl Nimbra {
         self.palette = false;
         self.removed_by.clear();
         self.drafted.clear();
+        self.removed_duplicates.clear();
         self.moved.clear();
         self.left_folder.clear();
         crate::integration::end_pauses();
@@ -1619,7 +1624,7 @@ impl Nimbra {
     /// stays where it is (`list_anchor`).
     pub(super) fn install(&mut self, fresh: Vec<Mail>, cx: &mut Context<Self>) {
         let anchor = self.list_anchor();
-        let mut fresh = fresh;
+        let mut fresh = crate::data::flatten_mails(fresh);
         // The search result opened from the search panel, open while the servers' results
         // it belongs to were on their way (the kept mail's came first, `search_kept_first`),
         // stays listed and open though they do not have it.
@@ -1628,12 +1633,21 @@ impl Nimbra {
             && let Some(opened) = &self.search_opened
             && let Some(open) = self.mails.get(self.selected)
             && self.done.get(self.selected) != Some(&true)
-            && self.thread_key(open) == self.thread_key(opened)
-            && !fresh
-                .iter()
-                .any(|m| self.thread_key(m) == self.thread_key(open))
+            && open
+                .all_copy_keys(&self.account_id)
+                .contains(&self.thread_key(opened))
         {
-            fresh.insert(0, open.clone());
+            // Each account's copy of its own, as the others here: combined again below.
+            let gone: Vec<Mail> = open
+                .raw_copies()
+                .into_iter()
+                .filter(|copy| {
+                    !fresh
+                        .iter()
+                        .any(|m| self.thread_key(m) == self.thread_key(copy))
+                })
+                .collect();
+            fresh.splice(0..0, gone);
         }
         // With what was changed here and is not listed yet (`pending`): what left this
         // mailbox elsewhere is left out, but the rows cleared here stay for Undo.
@@ -1676,8 +1690,14 @@ impl Nimbra {
         if inbox_like(self.mailbox) {
             self.unsnooze_answered(&fresh);
         }
+        let (fresh, overlap) = self.deduplicate_rows(self.mailbox, fresh);
+        if self.mailbox == View::ALL_INBOXES {
+            self.duplicate_unread_overlap = overlap;
+        } else if !self.look.deduplicate_mail {
+            self.duplicate_unread_overlap = 0;
+        }
         // Everything kept by position follows its thread into the new list.
-        let relisted = crate::listing::relist(
+        let mut relisted = crate::listing::relist(
             &self.mails,
             fresh,
             &self.history,
@@ -1687,6 +1707,9 @@ impl Nimbra {
             },
             |m| m.timestamp_ms,
         );
+        if self.should_dedup(self.mailbox) {
+            relisted.follow_copies(&self.mails, |m| m.all_copy_keys(&shown));
+        }
         // The open conversation as the reader shows it, should it be listed anew below.
         let open = self
             .mails

@@ -276,3 +276,5 @@ reading-more-files-a11y =
        *[other] Vis { $n } vedlegg til
     }
 reading-labels-a11y = Etiketter
+
+reading-also-in = Også i { $accounts }

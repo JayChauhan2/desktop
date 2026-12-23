@@ -296,3 +296,5 @@ reading-more-files-a11y =
        *[other] Pokaż { $n } załącznika więcej
     }
 reading-labels-a11y = Etykiety
+
+reading-also-in = Także w { $accounts }

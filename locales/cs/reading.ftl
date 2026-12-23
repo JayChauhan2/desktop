@@ -313,3 +313,5 @@ reading-more-files-a11y =
        *[other] Zobrazit { $n } dalších příloh
     }
 reading-labels-a11y = Štítky
+
+reading-also-in = Také v { $accounts }

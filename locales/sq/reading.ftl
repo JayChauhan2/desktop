@@ -279,3 +279,5 @@ reading-more-files-a11y =
        *[other] Shfaq edhe { $n } bashkëngjitje
     }
 reading-labels-a11y = Etiketat
+
+reading-also-in = Edhe në { $accounts }

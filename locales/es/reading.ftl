@@ -276,3 +276,5 @@ reading-more-files-a11y =
        *[other] Mostrar { $n } adjuntos más
     }
 reading-labels-a11y = Etiquetas
+
+reading-also-in = También en { $accounts }

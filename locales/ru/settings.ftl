@@ -312,6 +312,8 @@ settings-newest-first = Сначала новые письма
 settings-newest-first-detail = Цепочки открываются с последним письмом вверху.
 settings-conversations = Группировать письма в цепочки
 settings-conversations-detail = Ответы собраны в одной строке. Если выключено, список показывает каждое письмо отдельно.
+settings-deduplicate-mail = Объединять дубликаты писем
+settings-deduplicate-mail-detail = Если одно и то же письмо приходит в несколько ваших аккаунтов, во «Всех входящих» оно показано одной строкой, а уведомление приходит один раз. Действия с ним применяются ко всем копиям.
 settings-pictures = Фото профилей
 
 # The mail text size's names, in Settings and over each message.

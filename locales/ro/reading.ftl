@@ -286,3 +286,5 @@ reading-more-files-a11y =
        *[other] Arată încă { $n } de atașamente
     }
 reading-labels-a11y = Etichete
+
+reading-also-in = Și în { $accounts }

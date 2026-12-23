@@ -276,3 +276,5 @@ reading-more-files-a11y =
        *[other] Εμφάνιση { $n } ακόμη συνημμένων
     }
 reading-labels-a11y = Ετικέτες
+
+reading-also-in = Επίσης σε { $accounts }

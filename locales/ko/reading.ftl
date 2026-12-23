@@ -266,3 +266,5 @@ reading-more-files-a11y =
        *[other] 첨부파일 { $n }개 더 보기
     }
 reading-labels-a11y = 라벨
+
+reading-also-in = { $accounts }에도 있음

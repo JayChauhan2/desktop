@@ -266,3 +266,5 @@ reading-more-files-a11y =
        *[other] 添付ファイルをあと{ $n }件表示
     }
 reading-labels-a11y = ラベル
+
+reading-also-in = { $accounts } にもあります

@@ -302,6 +302,8 @@ settings-newest-first = Önce en yeni ileti
 settings-newest-first-detail = Görüşmeler en son ileti en üstte olacak şekilde açılır.
 settings-conversations = İletileri görüşmeler halinde grupla
 settings-conversations-detail = Yanıtlar tek bir satırda bir arada durur. Kapalıyken liste her e-postayı ayrı gösterir.
+settings-deduplicate-mail = Yinelenen e-postaları birleştir
+settings-deduplicate-mail-detail = Aynı e-posta birden fazla hesabınıza geldiğinde Tüm gelen kutularında tek satır olarak gösterilir ve yalnızca bir kez bildirim alırsınız. Onunla yaptıklarınız tüm kopyalara uygulanır.
 settings-pictures = Profil Resimleri
 
 # The mail text size's names, in Settings and over each message.

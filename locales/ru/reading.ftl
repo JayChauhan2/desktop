@@ -296,3 +296,5 @@ reading-more-files-a11y =
        *[other] Показать ещё { $n } вложения
     }
 reading-labels-a11y = Ярлыки
+
+reading-also-in = Также в { $accounts }

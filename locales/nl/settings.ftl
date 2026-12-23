@@ -302,6 +302,8 @@ settings-newest-first = Nieuwste bericht eerst
 settings-newest-first-detail = Gesprekken openen met het nieuwste bericht bovenaan.
 settings-conversations = Berichten groeperen in gesprekken
 settings-conversations-detail = Antwoorden staan samen op één rij. Uit, toont de lijst elke e-mail apart.
+settings-deduplicate-mail = Dubbele e-mails samenvoegen
+settings-deduplicate-mail-detail = Als dezelfde e-mail in meerdere van je accounts aankomt, toont Alle inboxen die als één rij en krijg je maar één melding. Wat je ermee doet, geldt voor elke kopie.
 settings-pictures = Profielfoto’s
 
 # The mail text size's names, in Settings and over each message.

@@ -296,3 +296,5 @@ reading-more-files-a11y =
        *[other] Показати ще { $n } вкладення
     }
 reading-labels-a11y = Мітки
+
+reading-also-in = Також у { $accounts }

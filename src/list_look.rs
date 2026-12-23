@@ -78,6 +78,10 @@ pub struct ListLook {
     pub two_line_preview: bool,
     /// What Inbox zero shows: the list's empty inbox, in every account and All inboxes.
     pub zero: ZeroLook,
+    /// In every account's inboxes, the same email in several accounts is one row
+    /// (`dedup::deduplicate`), and what is done to it is done to each copy. Off unless
+    /// turned on.
+    pub deduplicate_mail: bool,
 }
 
 fn path() -> Option<std::path::PathBuf> {
@@ -148,5 +152,18 @@ mod tests {
             serde_json::from_str(r#"{"zero":"aurora","no_split":true}"#).unwrap();
         assert_eq!(unknown.zero, ZeroLook::Daylight);
         assert!(unknown.no_split);
+    }
+
+    #[test]
+    fn combining_duplicates_is_off_until_turned_on_and_is_kept() {
+        let none: ListLook = serde_json::from_str("{}").unwrap();
+        assert!(!none.deduplicate_mail);
+        assert_eq!(none, ListLook::default());
+        let on = ListLook {
+            deduplicate_mail: true,
+            ..ListLook::default()
+        };
+        let json = serde_json::to_string(&on).unwrap();
+        assert_eq!(serde_json::from_str::<ListLook>(&json).unwrap(), on);
     }
 }

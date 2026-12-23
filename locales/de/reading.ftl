@@ -276,3 +276,5 @@ reading-more-files-a11y =
        *[other] { $n } weitere Anhänge zeigen
     }
 reading-labels-a11y = Labels
+
+reading-also-in = Auch in { $accounts }

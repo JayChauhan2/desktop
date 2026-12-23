@@ -276,3 +276,5 @@ reading-more-files-a11y =
        *[other] Näytä { $n } liitettä lisää
     }
 reading-labels-a11y = Tunnisteet
+
+reading-also-in = Myös tilillä { $accounts }

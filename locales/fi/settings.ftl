@@ -302,6 +302,8 @@ settings-newest-first = Uusin viesti ensin
 settings-newest-first-detail = Keskustelut avautuvat uusin viesti ylimpänä.
 settings-conversations = Ryhmittele viestit keskusteluiksi
 settings-conversations-detail = Vastaukset ovat yhdessä samalla rivillä. Pois päältä lista näyttää jokaisen viestin erikseen.
+settings-deduplicate-mail = Yhdistä kaksoiskappaleet
+settings-deduplicate-mail-detail = Kun sama sähköposti saapuu usealle tilillesi, se näkyy Kaikissa saapuneissa yhtenä rivinä, ja saat siitä vain yhden ilmoituksen. Se, mitä teet sille, koskee kaikkia kopioita.
 settings-pictures = Profiilikuvat
 
 # The mail text size's names, in Settings and over each message.

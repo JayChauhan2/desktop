@@ -312,6 +312,8 @@ settings-newest-first = Спершу найновіший лист
 settings-newest-first-detail = Розмови відкриваються з останнім листом угорі.
 settings-conversations = Групувати листи в розмови
 settings-conversations-detail = Відповіді стоять разом в одному рядку. Якщо вимкнено, список показує кожен лист окремо.
+settings-deduplicate-mail = Об'єднувати дублікати листів
+settings-deduplicate-mail-detail = Коли той самий лист надходить на кілька ваших облікових записів, в «Усіх вхідних» він показаний одним рядком, а сповіщення надходить лише один раз. Дії з ним застосовуються до всіх копій.
 settings-pictures = Зображення профілів
 
 # The mail text size's names, in Settings and over each message.

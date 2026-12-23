@@ -312,6 +312,8 @@ settings-newest-first = Najnowsza wiadomość na górze
 settings-newest-first-detail = Wątki otwierają się z najnowszą wiadomością na górze.
 settings-conversations = Grupuj wiadomości w wątki
 settings-conversations-detail = Odpowiedzi są razem w jednym wierszu. Po wyłączeniu lista pokazuje każdą wiadomość osobno.
+settings-deduplicate-mail = Łącz zduplikowane e-maile
+settings-deduplicate-mail-detail = Gdy ten sam e-mail trafia na kilka Twoich kont, we Wszystkich odebranych jest widoczny jako jeden wiersz, a powiadomienie przychodzi tylko raz. To, co z nim zrobisz, dotyczy każdej kopii.
 settings-pictures = Zdjęcia profilowe
 
 # The mail text size's names, in Settings and over each message.

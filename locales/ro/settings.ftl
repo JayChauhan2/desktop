@@ -307,6 +307,8 @@ settings-newest-first = Cel mai nou mesaj primul
 settings-newest-first-detail = Conversațiile se deschid cu ultimul mesaj sus.
 settings-conversations = Grupează mesajele în conversații
 settings-conversations-detail = Răspunsurile stau împreună pe un rând. Dezactivat, lista arată fiecare e-mail separat.
+settings-deduplicate-mail = Combină e-mailurile duplicat
+settings-deduplicate-mail-detail = Când același e-mail ajunge în mai multe conturi ale tale, Toate inboxurile îl afișează pe un singur rând și primești o singură notificare. Ce faci cu el se aplică tuturor copiilor.
 settings-pictures = Poze de profil
 
 # The mail text size's names, in Settings and over each message.

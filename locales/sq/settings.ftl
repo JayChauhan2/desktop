@@ -305,6 +305,8 @@ settings-newest-first = Mesazhi më i ri i pari
 settings-newest-first-detail = Bisedat hapen me mesazhin më të fundit në krye.
 settings-conversations = Grupo mesazhet në biseda
 settings-conversations-detail = Përgjigjet qëndrojnë bashkë në një rresht. Kur është çaktivizuar, lista tregon çdo mesazh më vete.
+settings-deduplicate-mail = Bashko emailet e dyfishta
+settings-deduplicate-mail-detail = Kur i njëjti email arrin në disa nga llogaritë e tua, te Të gjitha kutitë hyrëse shfaqet si një rresht dhe njoftohesh vetëm një herë. Çfarë bën me të vlen për çdo kopje.
 settings-pictures = Fotot e profilit
 
 # The mail text size's names, in Settings and over each message.

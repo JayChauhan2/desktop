@@ -302,6 +302,8 @@ settings-newest-first = Nyeste melding først
 settings-newest-first-detail = Samtaler åpnes med den nyeste meldingen øverst.
 settings-conversations = Grupper meldinger i samtaler
 settings-conversations-detail = Svar står samlet på én rad. Slått av viser listen hver e-post for seg.
+settings-deduplicate-mail = Slå sammen duplikate e-poster
+settings-deduplicate-mail-detail = Når den samme e-posten kommer til flere av kontoene dine, vises den som én rad i Alle innbokser, og du varsles bare én gang. Det du gjør med den, gjelder for alle kopiene.
 settings-pictures = Profilbilder
 
 # The mail text size's names, in Settings and over each message.

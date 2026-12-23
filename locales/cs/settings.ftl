@@ -320,6 +320,8 @@ settings-newest-first = Nejnovější zpráva nahoře
 settings-newest-first-detail = Konverzace se otevírají s nejnovější zprávou nahoře.
 settings-conversations = Seskupovat zprávy do konverzací
 settings-conversations-detail = Odpovědi jsou spolu v jednom řádku. Když je vypnuto, seznam ukazuje každý e-mail zvlášť.
+settings-deduplicate-mail = Sloučit duplicitní e-maily
+settings-deduplicate-mail-detail = Když stejný e-mail dorazí na více vašich účtů, ve Všech doručených se zobrazí jako jeden řádek a upozornění přijde jen jednou. Co s ním uděláte, platí pro všechny kopie.
 settings-pictures = Profilové obrázky
 
 # The mail text size's names, in Settings and over each message.

@@ -1475,7 +1475,28 @@ impl Nimbra {
                                         },
                                     ))
                                     .when(snoozed.is_none() && scheduled_at.is_none(), |d| {
-                                        d.child(mono(
+                                        d.when_some(self.also_in(m), |d, accounts| {
+                                            let label =
+                                                t!("list-duplicate-also-in", accounts = accounts);
+                                            d.child(
+                                                div()
+                                                    .id(("dup-badge", i))
+                                                    .flex_none()
+                                                    .mr(dp(5.))
+                                                    .px(dp(4.))
+                                                    .py(dp(1.))
+                                                    .rounded(dp(4.))
+                                                    .bg(t.raised)
+                                                    .border_1()
+                                                    .border_color(t.border)
+                                                    .text_size(dp(10.))
+                                                    .font_family(crate::theme::MONO)
+                                                    .text_color(t.text3)
+                                                    .tooltip(tip(t.dark, label, ""))
+                                                    .child(format!("+{}", m.duplicates.len())),
+                                            )
+                                        })
+                                        .child(mono(
                                             m.time.clone(),
                                             if stand_out && m.unread {
                                                 t.text2
@@ -4093,6 +4114,13 @@ impl Nimbra {
         }
         if state.attached.files {
             parts.push(t!("list-row-attachments-a11y").to_string());
+        }
+        // What the row's "+1" says in its tooltip.
+        if state.snoozed.is_none()
+            && state.scheduled_at.is_none()
+            && let Some(accounts) = self.also_in(m)
+        {
+            parts.push(t!("list-duplicate-also-in", accounts = accounts).to_string());
         }
         parts.extend(shows.iter().map(|label| label.to_string()));
         let preview = found_preview(m, &[]);

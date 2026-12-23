@@ -4417,6 +4417,33 @@ impl Nimbra {
                                 )
                             }),
                     )
+                    // Understated indicator listing other accounts holding a copy.
+                    .children(
+                        (index == 0)
+                            .then(|| self.also_in(mail))
+                            .flatten()
+                            .map(|accounts| {
+                                let also_in = t!("reading-also-in", accounts = accounts);
+                                div().flex().items_center().h(dp(HEADER_LINE)).child(
+                                    div()
+                                        .id("also-in")
+                                        .role(gpui::Role::Label)
+                                        .aria_label(also_in.clone())
+                                        .flex_none()
+                                        .flex()
+                                        .items_center()
+                                        .px(dp(7.))
+                                        .py(dp(1.5))
+                                        .rounded(dp(5.))
+                                        .bg(t.raised)
+                                        .border_1()
+                                        .border_color(t.border)
+                                        .text_size(dp(11.5))
+                                        .text_color(t.text3)
+                                        .child(also_in),
+                                )
+                            }),
+                    )
                     // Where its folded line has it, so nothing moves as the message opens.
                     .map(|d| {
                         let mut what = attached(header);
