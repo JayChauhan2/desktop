@@ -409,6 +409,9 @@ settings-addresses-via = Szerver: { $server }
 # A pill: { $server } is the provider's name ("Fastmail").
 settings-addresses-from-server = Forrás: { $server }
 settings-addresses-gmail-default = Az új üzenetek erről a címről indulnak, mint a Gmailben.
+settings-addresses-default = Alapértelmezett
+settings-addresses-make-default = Legyen alapértelmezett
+settings-addresses-default-detail = Az új üzenetek erről a címről indulnak, ebben a fiókban és az Összes bejövőben is.
 settings-addresses-remove = Cím eltávolítása
 settings-addresses-unaligned = A Gmail a saját szervereiről küldi, ezért egyes címzettek spamnek tekinthetik. A Gmailben küldje a cím saját SMTP-szerverén keresztül, vagy adja hozzá a Gmailt a domain SPF- és DKIM-rekordjaihoz.
 settings-addresses-add-gmail = Cím hozzáadása

@@ -7032,6 +7032,7 @@ pub(super) fn rows_print(record: &str, rows: &[listing::Row]) -> RowsPrint {
             id,
             message,
             latest_message_id,
+            message_ids,
             sender,
             sender_address,
             brand_domain,
@@ -7072,6 +7073,7 @@ pub(super) fn rows_print(record: &str, rows: &[listing::Row]) -> RowsPrint {
         (has_attachments, has_invite, participants).hash(&mut hasher);
         (account, listed_in, loaded, reply_all).hash(&mut hasher);
         (latest_sender, latest_snippet, decrypted_preview).hash(&mut hasher);
+        message_ids.hash(&mut hasher);
         // Those with no `Hash`, as they are saved.
         hash_saved(&mut hasher, cast);
         hash_saved(&mut hasher, header);

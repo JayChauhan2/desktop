@@ -6608,6 +6608,58 @@ impl SettingsWindow {
     }
 
     /// Takes `address` off the account shown's aliases, and saves it.
+    /// Settings › Composing › Addresses: the Default pill on the address new mail from
+    /// `account` starts from, Make default on the others. `id` names the button (and its
+    /// keyboard stop).
+    fn default_from_control(
+        &self,
+        t: &Theme,
+        account: &str,
+        address: &str,
+        is_default: bool,
+        id: gpui::ElementId,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        if is_default {
+            return pill(t, &t!("settings-addresses-default"), t.violet)
+                .id(id)
+                .role(Role::Label)
+                .aria_label(t!("settings-addresses-default"))
+                .when_speaking(|d| d.aria_description(t!("settings-addresses-default-detail")))
+                .into_any_element();
+        }
+        let label = setting!(
+            Composing,
+            "address-default",
+            "settings-addresses-make-default",
+            "settings-addresses-default-detail",
+            keywords = ["default", "from", "alias", "identity", "send as"],
+            target_id = |_| "addresses".into(),
+            available = |n| n.settings.accounts.iter().any(|a| !a.aliases.is_empty())
+        )
+        .label();
+        let (account, address) = (account.to_string(), address.to_string());
+        button(t, ButtonKind::Secondary, &label, None)
+            .id(id.clone())
+            .a11y_button(t!("settings-addresses-make-default"))
+            .aria_description(address.clone())
+            .stop(self.stops.get(id, cx), t)
+            .press_soft()
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.make_default_from(account.clone(), address.clone(), cx)
+            }))
+            .into_any_element()
+    }
+
+    /// New mail from `account` starts from `address` (`AccountRef::set_default_from`).
+    fn make_default_from(&mut self, account: String, address: String, cx: &mut Context<Self>) {
+        self.set(cx, move |n| {
+            if let Some(entry) = n.settings.accounts.iter_mut().find(|a| a.id == account) {
+                entry.set_default_from(Some(&address));
+            }
+        });
+    }
+
     fn remove_alias(&mut self, account: String, address: String, cx: &mut Context<Self>) {
         self.set(cx, move |n| {
             if let Some(entry) = n.settings.accounts.iter_mut().find(|a| a.id == account) {
@@ -8088,15 +8140,23 @@ impl SettingsWindow {
                 .child(div().w_full().child(self.always_bcc.clone()))
                 .child(self.stops.reveal_for(&focus, 9., t)),
         ));
-        // Gmail's reply-to address for the account's own address.
-        if !account.own.reply_to.is_empty() {
-            rows.push(row(
-                t,
-                &account.email,
-                &t!(
+        // The address new mail starts from (`AccountRef::default_from`); `None` is the
+        // account's own. With aliases, each address can be made the default.
+        let default_from = account.default_from().map(|p| p.address);
+        let choose = !account.aliases.is_empty();
+        // The account's own address: with aliases, or with Gmail's reply-to address for it.
+        if choose || !account.own.reply_to.is_empty() {
+            let own_default = default_from.is_none();
+            let detail = if account.own.reply_to.is_empty() {
+                String::new()
+            } else {
+                t!(
                     "settings-addresses-reply-to",
                     address = &account.own.reply_to
-                ),
+                )
+                .to_string()
+            };
+            let gmail_pill = (!account.own.reply_to.is_empty()).then(|| {
                 pill(t, &t!("settings-addresses-from-gmail"), t.violet)
                     .id("own-address")
                     // The row in words: the address, where replies go, and where from.
@@ -8111,10 +8171,36 @@ impl SettingsWindow {
                             ),
                             t!("settings-addresses-from-gmail")
                         ))
-                    }),
+                    })
+                    .into_any_element()
+            });
+            let default = choose.then(|| {
+                self.default_from_control(
+                    t,
+                    &account.id,
+                    &account.email,
+                    own_default,
+                    "own-default".into(),
+                    cx,
+                )
+            });
+            rows.push(row(
+                t,
+                &account.email,
+                &detail,
+                div()
+                    .flex()
+                    .flex_none()
+                    .items_center()
+                    .gap(dp(8.))
+                    .children(default)
+                    .children(gmail_pill),
             ));
         }
         for (i, alias) in account.aliases.iter().enumerate() {
+            let is_default = default_from
+                .as_deref()
+                .is_some_and(|d| d.eq_ignore_ascii_case(&alias.address));
             // What Gmail says of it: where replies go, whether new mail starts from it, and
             // when its mail may fail DMARC (`AccountRef::sent_unaligned`).
             let unaligned = account.sent_unaligned(alias);
@@ -8129,7 +8215,7 @@ impl SettingsWindow {
                     } else {
                         t!("settings-addresses-reply-to", address = &alias.reply_to).to_string()
                     },
-                    if alias.gmail_default {
+                    if alias.gmail_default && is_default {
                         t!("settings-addresses-gmail-default").to_string()
                     } else {
                         String::new()
@@ -8180,7 +8266,7 @@ impl SettingsWindow {
                         t.text3,
                     ))
                 })
-                .when(alias.gmail_default, |d| {
+                .when(alias.gmail_default && is_default, |d| {
                     d.child(meta(t!("settings-addresses-gmail-default"), t.text3))
                 })
                 .into_any_element();
@@ -8227,6 +8313,21 @@ impl SettingsWindow {
                         .into_any_element()
                 }
             };
+            let default = self.default_from_control(
+                t,
+                &account.id,
+                &alias.address,
+                is_default,
+                gpui::ElementId::from(("alias-default", i)),
+                cx,
+            );
+            let control = div()
+                .flex()
+                .flex_none()
+                .items_center()
+                .gap(dp(8.))
+                .child(default)
+                .child(control);
             let line = row_with(t, label, "", control);
             // Its mail may be treated as spam: a callout across the row, under it.
             rows.push(if unaligned {
@@ -13101,6 +13202,7 @@ mod provider_tests {
         let server = |host: &str| Server::new(host, 993, Security::Tls);
         crate::settings::AccountRef {
             mailboxes: Default::default(),
+            default_from: String::new(),
             shared_mailboxes: Vec::new(),
             space: None,
             nickname: String::new(),

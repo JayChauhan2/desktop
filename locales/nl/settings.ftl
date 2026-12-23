@@ -409,6 +409,9 @@ settings-addresses-via = Via { $server }
 # A pill: { $server } is the provider's name ("Fastmail").
 settings-addresses-from-server = Uit { $server }
 settings-addresses-gmail-default = Nieuwe berichten beginnen ermee, zoals in Gmail.
+settings-addresses-default = Standaard
+settings-addresses-make-default = Maak standaard
+settings-addresses-default-detail = Nieuwe berichten beginnen ermee, in dit account en in Alle inboxen.
 settings-addresses-remove = Verwijder adres
 settings-addresses-unaligned = Gmail verstuurt het vanaf de eigen servers, dus sommige ontvangers zien het misschien als spam. Verstuur het in Gmail via de eigen SMTP-server van het adres, of voeg Gmail toe aan de SPF en DKIM van het domein.
 settings-addresses-add-gmail = Voeg een adres toe

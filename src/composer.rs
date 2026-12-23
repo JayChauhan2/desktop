@@ -1464,7 +1464,7 @@ impl Nimbra {
             }
         }
         // The editor starts empty; the signature of the address it is from is shown under
-        // it. A new message starts from the address Gmail starts new mail from.
+        // it. A new message starts from the account's default address (`default_from`).
         composer.load = Some("<div><br></div>".to_string());
         let account = composer
             .account
@@ -1957,8 +1957,8 @@ impl Nimbra {
             .filter(|(_, html)| !html.trim().is_empty())
     }
 
-    /// Who a new message from `account` is from: the alias Gmail starts new mail from, or
-    /// `None` for the account's own address.
+    /// Who a new message from `account` is from: the address chosen in Settings, else the
+    /// alias Gmail starts new mail from, or `None` for the account's own address.
     pub(super) fn new_message_from(&self, account: &str) -> Option<mail::Person> {
         self.account_ref(account)?.default_from()
     }
@@ -8638,6 +8638,7 @@ mod tests {
     fn account_with(email: &str, aliases: &[(&str, &str)]) -> crate::settings::AccountRef {
         let mut account = crate::settings::AccountRef {
             mailboxes: Default::default(),
+            default_from: String::new(),
             shared_mailboxes: Vec::new(),
             space: None,
             nickname: String::new(),

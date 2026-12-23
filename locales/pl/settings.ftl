@@ -421,6 +421,9 @@ settings-addresses-via = Przez { $server }
 # A pill: { $server } is the provider's name ("Fastmail").
 settings-addresses-from-server = Z: { $server }
 settings-addresses-gmail-default = Od niego zaczynają się nowe wiadomości, tak jak w Gmailu.
+settings-addresses-default = Domyślny
+settings-addresses-make-default = Ustaw jako domyślny
+settings-addresses-default-detail = Od niego zaczynają się nowe wiadomości, na tym koncie i we Wszystkich odebranych.
 settings-addresses-remove = Usuń adres
 settings-addresses-unaligned = Gmail wysyła z niego przez własne serwery, więc niektórzy odbiorcy mogą uznać to za spam. W Gmailu wysyłaj go przez jego własny serwer SMTP albo dodaj Gmaila do rekordów SPF i DKIM jego domeny.
 settings-addresses-add-gmail = Dodaj adres

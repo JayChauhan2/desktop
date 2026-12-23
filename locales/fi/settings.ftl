@@ -409,6 +409,9 @@ settings-addresses-via = Kautta: { $server }
 # A pill: { $server } is the provider's name ("Fastmail").
 settings-addresses-from-server = Lähde: { $server }
 settings-addresses-gmail-default = Uudet viestit lähtevät siitä, kuten Gmailissa.
+settings-addresses-default = Oletus
+settings-addresses-make-default = Aseta oletukseksi
+settings-addresses-default-detail = Uudet viestit lähtevät siitä, tässä tilissä ja näkymässä Kaikki saapuneet.
 settings-addresses-remove = Poista osoite
 settings-addresses-unaligned = Gmail lähettää sen omilta palvelimiltaan, joten jotkut vastaanottajat saattavat pitää sitä roskapostina. Lähetä se Gmailissa sen omalla SMTP-palvelimella tai lisää Gmail sen verkkotunnuksen SPF- ja DKIM-tietoihin.
 settings-addresses-add-gmail = Lisää osoite

@@ -429,6 +429,9 @@ settings-addresses-via = Přes { $server }
 # A pill: { $server } is the provider's name ("Fastmail").
 settings-addresses-from-server = Zdroj: { $server }
 settings-addresses-gmail-default = Nové zprávy začínají s ní, stejně jako v Gmailu.
+settings-addresses-default = Výchozí
+settings-addresses-make-default = Nastavit jako výchozí
+settings-addresses-default-detail = Nové zprávy začínají s ní, v tomto účtu i ve Všech doručených.
 settings-addresses-remove = Odstranit adresu
 settings-addresses-unaligned = Gmail ji odesílá ze svých serverů, takže ji někteří příjemci mohou považovat za spam. V Gmailu ji odesílej přes vlastní server SMTP, nebo přidej Gmail do záznamů SPF a DKIM její domény.
 settings-addresses-add-gmail = Přidat adresu

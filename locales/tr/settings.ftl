@@ -409,6 +409,9 @@ settings-addresses-via = { $server } üzerinden
 # A pill: { $server } is the provider's name ("Fastmail").
 settings-addresses-from-server = Kaynak: { $server }
 settings-addresses-gmail-default = Gmail’deki gibi yeni iletiler bu adresle başlar.
+settings-addresses-default = Varsayılan
+settings-addresses-make-default = Varsayılan yap
+settings-addresses-default-detail = Bu hesapta ve Tüm gelen kutularında yeni iletiler bu adresle başlar.
 settings-addresses-remove = Adresi kaldır
 settings-addresses-unaligned = Gmail bunu kendi sunucularından gönderir; bu yüzden bazı alıcılar spam sayabilir. Gmail’de kendi SMTP sunucusu üzerinden gönderin veya Gmail’i alan adının SPF ve DKIM kayıtlarına ekleyin.
 settings-addresses-add-gmail = Adres ekle

@@ -403,6 +403,9 @@ settings-addresses-via = 通过 { $server }
 # A pill: { $server } is the provider's name ("Fastmail").
 settings-addresses-from-server = 来自 { $server }
 settings-addresses-gmail-default = 新邮件默认从此地址发出，与 Gmail 相同。
+settings-addresses-default = 默认
+settings-addresses-make-default = 设为默认
+settings-addresses-default-detail = 在此帐户和“所有收件箱”中，新邮件默认从此地址发出。
 settings-addresses-remove = 移除地址
 settings-addresses-unaligned = Gmail 通过自己的服务器发送此地址的邮件，因此部分收件人可能会将其视为垃圾邮件。请在 Gmail 中通过该地址自己的 SMTP 服务器发送，或将 Gmail 添加到其域名的 SPF 和 DKIM 中。
 settings-addresses-add-gmail = 添加地址

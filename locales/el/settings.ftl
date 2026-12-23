@@ -409,6 +409,9 @@ settings-addresses-via = Μέσω { $server }
 # A pill: { $server } is the provider's name ("Fastmail").
 settings-addresses-from-server = Από { $server }
 settings-addresses-gmail-default = Τα νέα μηνύματα ξεκινούν από αυτή, όπως στο Gmail.
+settings-addresses-default = Προεπιλογή
+settings-addresses-make-default = Ορισμός ως προεπιλογής
+settings-addresses-default-detail = Τα νέα μηνύματα ξεκινούν από αυτή, σε αυτόν τον λογαριασμό και στα Όλα τα εισερχόμενα.
 settings-addresses-remove = Αφαίρεση διεύθυνσης
 settings-addresses-unaligned = Το Gmail τη στέλνει από τους δικούς του διακομιστές, οπότε κάποιοι παραλήπτες ίσως τη θεωρήσουν ανεπιθύμητη. Στο Gmail, στείλτε τη μέσω του δικού της διακομιστή SMTP ή προσθέστε το Gmail στα SPF και DKIM του τομέα της.
 settings-addresses-add-gmail = Προσθήκη διεύθυνσης

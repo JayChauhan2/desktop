@@ -73,6 +73,7 @@ pub(super) fn account(
 ) -> crate::settings::AccountRef {
     crate::settings::AccountRef {
         mailboxes: Default::default(),
+        default_from: String::new(),
         shared_mailboxes: Vec::new(),
         space: None,
         nickname: String::new(),

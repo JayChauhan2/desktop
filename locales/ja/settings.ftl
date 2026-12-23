@@ -403,6 +403,9 @@ settings-addresses-via = { $server }経由
 # A pill: { $server } is the provider's name ("Fastmail").
 settings-addresses-from-server = { $server }から
 settings-addresses-gmail-default = Gmailと同じく、新規メッセージはこのアドレスから送信されます。
+settings-addresses-default = デフォルト
+settings-addresses-make-default = デフォルトにする
+settings-addresses-default-detail = このアカウントと「すべての受信ボックス」で、新規メッセージはこのアドレスから送信されます。
 settings-addresses-remove = アドレスを削除
 settings-addresses-unaligned = Gmailは自身のサーバーからこのアドレスで送信するため、一部の受信者には迷惑メールとして扱われる可能性があります。Gmailで、このアドレス独自のSMTPサーバー経由で送信するよう設定するか、ドメインのSPFとDKIMにGmailを追加してください。
 settings-addresses-add-gmail = アドレスを追加
