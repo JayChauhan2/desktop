@@ -1922,6 +1922,28 @@ fn an_empty_space_hides_the_emails_of_the_space_left() {
     nimbra.read_with(cx, |n, _| assert!(!n.original_shown()));
 }
 
+/// New Space opens over the email: it stays where the app draws it (Linux), and goes where a
+/// native web view would sit over the sheet.
+#[test]
+fn the_email_stays_behind_the_new_space_sheet_where_it_can() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx, _, _) = launched_in_spaces(&mut app);
+    nimbra.update(cx, |n, cx| {
+        n.open(0);
+        n.open_selected(cx);
+    });
+    frames(cx, 3);
+    nimbra.read_with(cx, |n, _| assert!(n.original_shown()));
+    nimbra.update(cx, |n, cx| n.open_space_sheet(None, cx));
+    frames(cx, 3);
+    nimbra.read_with(cx, |n, _| {
+        assert_eq!(n.original_shown(), !crate::webview::OVER_THE_APP);
+    });
+    nimbra.update(cx, |n, cx| n.close_space_sheet(cx));
+    frames(cx, 3);
+    nimbra.read_with(cx, |n, _| assert!(n.original_shown()));
+}
+
 #[test]
 fn move_here_moves_the_account_in_and_the_space_opens_on_it() {
     let mut app = gpui::TestAppContext::single();

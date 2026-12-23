@@ -1240,7 +1240,14 @@ impl MailViews {
             });
     }
 
+    /// Something of the app's opens over the emails: they go at once, before the next draw,
+    /// where they would sit over it (`webview::OVER_THE_APP`). Elsewhere they stay, and only
+    /// give the keyboard back.
     pub fn hide(&mut self) {
+        if !crate::webview::OVER_THE_APP {
+            self.release_keyboard();
+            return;
+        }
         self.shown = false;
         for slot in self.slots.values() {
             slot.view.set_visible(false);

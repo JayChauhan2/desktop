@@ -1166,13 +1166,13 @@ impl Nimbra {
     }
 
     /// Whether the open thread's emails show in their own formatting right now. They are
-    /// hidden whenever something is drawn over the reading pane, because a native web view
-    /// always sits on top of everything GPUI paints.
+    /// hidden whenever something is drawn over the reading pane where a native web view
+    /// always sits on top of everything GPUI paints (`webview::OVER_THE_APP`); on Linux
+    /// they stay, with it drawn over them.
     pub(super) fn original_shown(&self) -> bool {
         // (A toolbar menu does not hide them: menus open in a window of their own.)
-        let covered = self.palette
+        let under = self.palette
             || self.finder_open
-            || self.picked.len() >= 2
             || self.new_label.is_some()
             || self.space_sheet_here()
             || self.space_menu.is_some()
@@ -1180,11 +1180,13 @@ impl Nimbra {
             || self.news.is_some()
             || self.account_sheet_over_main()
             || self.confirm.is_some()
-            || self.raw_source_over_main()
+            || self.raw_source_over_main();
+        // The reading pane shows something else, or is not there.
+        let away = self.picked.len() >= 2
             || self.list_fills()
             // Its reader shows nothing: the thread still open is the Space left's.
             || self.in_empty_space();
-        !covered && self.visible().contains(&self.selected)
+        !(under && crate::webview::OVER_THE_APP) && !away && self.visible().contains(&self.selected)
     }
 
     /// Whether the open thread is read in its original formatting (its messages with HTML
