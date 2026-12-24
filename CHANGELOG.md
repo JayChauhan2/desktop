@@ -43,6 +43,7 @@
 - **Send later sends from every account.** A message scheduled while one account was shown went out only while that account was on screen, so it could be late after you switched, or after Nimbra opened on another account. It now goes out on time whichever account you're looking at, and one that came due while Nimbra was closed goes out as soon as you open it.
 - **The Snooze and Send later menus line up.** The suggestion under the field, and the times below it, are now as wide as the field.
 - **The focus ring shows whole around a message's recipients.** Moving to the "to" line under a sender's name with Tab showed only the ring's corners.
+- **On Windows, Nimbra stays in front after you pick a language to translate into.** Choosing one from the ⋯ menu's Translate list could drop the window behind your other apps.
 
 ## [0.1.83] - 2026-12-23
 

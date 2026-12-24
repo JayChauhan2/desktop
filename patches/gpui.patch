@@ -6143,7 +6143,7 @@ index e8cd2a7f2111728199cc9774d89e53e2b640a3b2..4468e29273324103d3c8b55cd9a6eaeb
  
          let start = std::time::Instant::now();
 diff --git a/third_party/gpui/gpui_platform_windows/src/window.rs b/third_party/gpui/gpui_platform_windows/src/window.rs
-index 24677fa7ab6ddd7cb18961c07cbbea0a0000b2cb..5589ae04a3c20379b14f6b6d9d7851708898ee45 100644
+index 24677fa7ab6ddd7cb18961c07cbbea0a0000b2cb..9b82a447f9450c24c821b5c424a39eb31ece8b6b 100644
 --- a/third_party/gpui/gpui_platform_windows/src/window.rs
 +++ b/third_party/gpui/gpui_platform_windows/src/window.rs
 @@ -147,7 +147,10 @@ impl WindowsWindowState {
@@ -6193,7 +6193,63 @@ index 24677fa7ab6ddd7cb18961c07cbbea0a0000b2cb..5589ae04a3c20379b14f6b6d9d785170
          if params.show {
              let mut placement = placement;
              if !params.focus {
-@@ -944,6 +960,11 @@ impl PlatformWindow for WindowsWindow {
+@@ -631,12 +647,21 @@ impl Drop for WindowsWindow {
+         self.inner.state.callbacks.active_status_change.take();
+         self.inner.state.callbacks.visibility_change.take();
+         self.inner.dialog_owner.close();
+-        unsafe { ShowWindowAsync(self.inner.hwnd, SW_HIDE).ok().log_err() };
++        // Nimbra: a window that belongs to another hides in the task below, once its owner
++        // has the keyboard (`activate_owner`).
++        let owned = owner_of(self.inner.hwnd).is_some();
++        if !owned {
++            unsafe { ShowWindowAsync(self.inner.hwnd, SW_HIDE).ok().log_err() };
++        }
+         // clone this `Rc` to prevent early release of the pointer
+         let this = self.inner.clone();
+         self.inner
+             .executor
+             .spawn(async move {
++                if owned && !this.destroyed.get() {
++                    activate_owner(this.hwnd);
++                    unsafe { ShowWindowAsync(this.hwnd, SW_HIDE).ok().log_err() };
++                }
+                 this.dialog_owner.when_idle().await;
+                 if this.destroyed.get() {
+                     return;
+@@ -651,6 +676,32 @@ impl Drop for WindowsWindow {
+     }
+ }
+ 
++/// Nimbra: the window `hwnd` belongs to, if any.
++fn owner_of(hwnd: HWND) -> Option<HWND> {
++    unsafe { GetWindow(hwnd, GW_OWNER) }
++        .ok()
++        .filter(|owner| !owner.is_invalid())
++}
++
++/// Nimbra: passes the keyboard from a closing window to its owner. Left to choose as the
++/// front window hides, Windows goes back to the one active before it: for a menu opened
++/// from another menu that one is gone, and another app came to the front instead. Does
++/// nothing when another window is in front, so it never brings Nimbra forward. Runs from
++/// a task, never while GPUI is busy: activating a window calls back into it.
++fn activate_owner(hwnd: HWND) {
++    let Some(owner) = owner_of(hwnd) else {
++        return;
++    };
++    unsafe {
++        if GetForegroundWindow() == hwnd
++            && IsWindowVisible(owner).as_bool()
++            && IsWindowEnabled(owner).as_bool()
++        {
++            SetActiveWindow(owner).log_err();
++        }
++    }
++}
++
+ impl PlatformWindow for WindowsWindow {
+     fn bounds(&self) -> Bounds<Pixels> {
+         self.state.bounds()
+@@ -944,6 +995,11 @@ impl PlatformWindow for WindowsWindow {
              WindowBackgroundAppearance::Opaque => {
                  set_window_composition_attribute(hwnd, build_number, None, 0);
              }
@@ -6205,7 +6261,7 @@ index 24677fa7ab6ddd7cb18961c07cbbea0a0000b2cb..5589ae04a3c20379b14f6b6d9d785170
              WindowBackgroundAppearance::Transparent => {
                  set_window_composition_attribute(hwnd, build_number, None, 2);
              }
-@@ -989,15 +1010,19 @@ impl PlatformWindow for WindowsWindow {
+@@ -989,15 +1045,19 @@ impl PlatformWindow for WindowsWindow {
          self.state.is_fullscreen()
      }
  
@@ -6228,7 +6284,7 @@ index 24677fa7ab6ddd7cb18961c07cbbea0a0000b2cb..5589ae04a3c20379b14f6b6d9d785170
          self.inner
              .state
              .callbacks
-@@ -1005,7 +1030,8 @@ impl PlatformWindow for WindowsWindow {
+@@ -1005,7 +1065,8 @@ impl PlatformWindow for WindowsWindow {
              .set(Some(callback));
      }
  
@@ -6238,7 +6294,7 @@ index 24677fa7ab6ddd7cb18961c07cbbea0a0000b2cb..5589ae04a3c20379b14f6b6d9d785170
          self.inner
              .state
              .last_visibility
-@@ -1017,7 +1043,8 @@ impl PlatformWindow for WindowsWindow {
+@@ -1017,7 +1078,8 @@ impl PlatformWindow for WindowsWindow {
              .set(Some(callback));
      }
  
@@ -6248,7 +6304,7 @@ index 24677fa7ab6ddd7cb18961c07cbbea0a0000b2cb..5589ae04a3c20379b14f6b6d9d785170
          self.inner
              .state
              .callbacks
-@@ -1025,27 +1052,33 @@ impl PlatformWindow for WindowsWindow {
+@@ -1025,27 +1087,33 @@ impl PlatformWindow for WindowsWindow {
              .set(Some(callback));
      }
  
@@ -6287,7 +6343,7 @@ index 24677fa7ab6ddd7cb18961c07cbbea0a0000b2cb..5589ae04a3c20379b14f6b6d9d785170
          self.inner
              .state
              .callbacks
-@@ -1053,7 +1086,8 @@ impl PlatformWindow for WindowsWindow {
+@@ -1053,7 +1121,8 @@ impl PlatformWindow for WindowsWindow {
              .set(Some(callback));
      }
  
@@ -6297,7 +6353,7 @@ index 24677fa7ab6ddd7cb18961c07cbbea0a0000b2cb..5589ae04a3c20379b14f6b6d9d785170
          self.inner
              .state
              .callbacks
-@@ -1605,6 +1639,7 @@ fn retrieve_window_placement(
+@@ -1605,6 +1674,7 @@ fn retrieve_window_placement(
      hwnd: HWND,
      display: WindowsDisplay,
      initial_bounds: Bounds<Pixels>,
@@ -6305,7 +6361,7 @@ index 24677fa7ab6ddd7cb18961c07cbbea0a0000b2cb..5589ae04a3c20379b14f6b6d9d785170
      border_offset: &WindowBorderOffset,
  ) -> Result<WINDOWPLACEMENT> {
      let mut placement = WINDOWPLACEMENT {
-@@ -1613,7 +1648,10 @@ fn retrieve_window_placement(
+@@ -1613,7 +1683,10 @@ fn retrieve_window_placement(
      };
      unsafe { GetWindowPlacement(hwnd, &mut placement)? };
      // the bounds may be not inside the display
@@ -6317,7 +6373,7 @@ index 24677fa7ab6ddd7cb18961c07cbbea0a0000b2cb..5589ae04a3c20379b14f6b6d9d785170
          initial_bounds
      } else {
          display.default_bounds()
-@@ -1651,6 +1689,35 @@ fn dwm_set_window_composition_attribute(hwnd: HWND, windows_build_number: u32, b
+@@ -1651,6 +1724,35 @@ fn dwm_set_window_composition_attribute(hwnd: HWND, windows_build_number: u32, b
      }
  }
  
