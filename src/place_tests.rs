@@ -2,7 +2,7 @@
 //! list as far as it was scrolled nor moves what is on screen (in GPUI's test app, with
 //! servers in memory, as `app_tests`).
 
-use super::app_tests::{launched_after, launched_with, left_on_all_inboxes, rows};
+use super::app_tests::{OneApp, launched_after, launched_with, left_on_all_inboxes, rows};
 use super::*;
 use nimbra_core::testing::Fake;
 
@@ -185,6 +185,74 @@ fn a_check_keeps_all_inboxes_as_far_as_they_were_scrolled() {
     let all = rows(&nimbra, cx);
     assert_eq!(of(&all, "w"), named("w", 800));
     assert_eq!(of(&all, "h"), named("h", 800));
+}
+
+/// Two accounts with mail kept here, on All inboxes listed without the second: its
+/// connection and store are let go, as at launch before its sign-in is found.
+fn all_inboxes_without_the_second<'a>(
+    app: &'a mut gpui::TestAppContext,
+    servers: &[Arc<Fake>; 2],
+) -> (OneApp, Entity<Nimbra>, &'a mut gpui::VisualTestContext) {
+    let (one, ids, nimbra, cx) = launched_after(app, servers, |ids| left_on_all_inboxes(&ids[0]));
+    assert!(rows(&nimbra, cx).contains(&"h0".to_string()));
+    nimbra.update(cx, |nimbra, cx| nimbra.select_mailbox(View::Inbox, cx));
+    cx.run_until_parked();
+    nimbra.update(cx, |nimbra, cx| {
+        nimbra.others.remove(&ids[1]);
+        nimbra.other_stores.remove(&ids[1]);
+        nimbra.forget_db(&ids[1]);
+        nimbra.forget_every();
+        nimbra.select_mailbox(View::ALL_INBOXES, cx);
+    });
+    cx.run_until_parked();
+    let listed = rows(&nimbra, cx);
+    assert!(listed.contains(&"w0".to_string()));
+    assert!(!listed.contains(&"h0".to_string()));
+    (one, nimbra, cx)
+}
+
+#[test]
+fn offline_an_account_that_opens_late_brings_its_kept_mail_to_all_inboxes() {
+    let servers = [
+        inbox_of("me@work.example", "w", 60),
+        inbox_of("me@home.example", "h", 60),
+    ];
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = all_inboxes_without_the_second(&mut app, &servers);
+    for fake in &servers {
+        fake.offline
+            .store(true, std::sync::atomic::Ordering::SeqCst);
+    }
+    nimbra.update(cx, |nimbra, cx| nimbra.connect_others(cx));
+    cx.run_until_parked();
+    let listed = rows(&nimbra, cx);
+    assert!(listed.contains(&"w0".to_string()));
+    assert!(listed.contains(&"h0".to_string()));
+}
+
+#[test]
+fn a_check_under_way_as_an_account_opens_leaves_its_kept_mail() {
+    let servers = [
+        inbox_of("me@work.example", "w", 60),
+        inbox_of("me@home.example", "h", 60),
+    ];
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = all_inboxes_without_the_second(&mut app, &servers);
+    // The check asks the first account alone.
+    nimbra.update(cx, |nimbra, cx| {
+        nimbra.refresh(cx);
+        nimbra.connect_others(cx);
+    });
+    let mut seen = false;
+    loop {
+        let there = rows(&nimbra, cx).contains(&"h0".to_string());
+        assert!(there || !seen, "its mail went away again");
+        seen = there;
+        if !cx.executor().tick() {
+            break;
+        }
+    }
+    assert!(seen);
 }
 
 #[test]
