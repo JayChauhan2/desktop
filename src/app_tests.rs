@@ -448,6 +448,8 @@ pub(super) struct Filed {
     /// Saved drafts asked to be sent.
     pub(super) sends: std::sync::atomic::AtomicUsize,
     pub(super) roles: Mutex<Vec<(mail::Role, mail::Label)>>,
+    /// Folders another client made since `labels` read them (`fresh_labels`).
+    pub(super) made_elsewhere: Mutex<Vec<mail::Label>>,
 }
 
 impl mail::Provider for Filing {
@@ -497,45 +499,10 @@ impl mail::Provider for Filing {
     fn role_folders(&self) -> Vec<(mail::Role, mail::Label)> {
         self.1.roles.lock().unwrap().clone()
     }
-}
-
-/// `Fake` as an IMAP account's engine answers just after another client made the folder
-/// Receipts: `labels` with the list it read before, `fresh_labels` with the server's.
-/// Everything else is the fake's.
-struct FolderMadeElsewhere(Arc<Fake>);
-
-impl mail::Provider for FolderMadeElsewhere {
-    fake_provider!();
-
     fn fresh_labels(&self) -> anyhow::Result<Vec<mail::Label>> {
         let mut listed = self.0.labels()?;
-        let made = mail::Label {
-            id: "receipts".into(),
-            name: "Receipts".into(),
-            ..listed[0].clone()
-        };
-        listed.push(made);
+        listed.extend(self.1.made_elsewhere.lock().unwrap().iter().cloned());
         Ok(listed)
-    }
-    fn save_draft(
-        &self,
-        id: Option<&str>,
-        outgoing: &mail::Outgoing,
-    ) -> anyhow::Result<mail::SavedDraft> {
-        self.0.save_draft(id, outgoing)
-    }
-    fn send_draft(&self, id: &str, outgoing: &mail::Outgoing) -> anyhow::Result<()> {
-        self.0.send_draft(id, outgoing)
-    }
-    fn keep_as_draft(
-        &self,
-        id: Option<&str>,
-        outgoing: &mail::Outgoing,
-    ) -> anyhow::Result<mail::SavedDraft> {
-        self.0.keep_as_draft(id, outgoing)
-    }
-    fn send_message(&self, outgoing: &mail::Outgoing) -> anyhow::Result<()> {
-        self.0.send_message(outgoing)
     }
 }
 
@@ -896,7 +863,9 @@ fn an_invitation_that_could_not_be_read_is_read_again_on_reload() {
 fn a_reload_asks_the_server_for_its_folders_and_a_launch_takes_those_just_listed() {
     let fake = Fake::new("me@example.com");
     mail::Client::create_label(&*fake, "Projects").expect("a folder");
-    let server = Arc::new(FolderMadeElsewhere(fake.clone()));
+    let server = Arc::new(Filing(fake.clone(), Filed::default()));
+    let made = mail::Label::new("receipts", "Receipts");
+    server.1.made_elsewhere.lock().unwrap().push(made);
     let mut app = gpui::TestAppContext::single();
     let (_one, _ids, nimbra, cx) =
         launched_after(&mut app, &[fake], |ids| sign_in_anew(&ids[0], server));
@@ -904,7 +873,11 @@ fn a_reload_asks_the_server_for_its_folders_and_a_launch_takes_those_just_listed
         nimbra.read_with(cx, |n, _| n.labels.iter().map(|l| l.name.clone()).collect())
     };
     wait(cx, Duration::from_secs(1));
-    assert_eq!(folders(cx), ["Projects"], "not asked for twice at launch");
+    assert_eq!(
+        folders(cx),
+        ["Projects"],
+        "a launch takes the list just read"
+    );
     nimbra.update(cx, |n, cx| n.reload(cx));
     cx.run_until_parked();
     assert_eq!(folders(cx), ["Projects", "Receipts"]);

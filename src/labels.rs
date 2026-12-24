@@ -105,9 +105,9 @@ impl Nimbra {
         self.list_labels(now, |client| client.labels(), cx);
     }
 
-    /// The same now, as the server has them (`fresh_labels`): for a reload. The list the
-    /// engine read seconds ago, which does at launch, would miss a folder made, renamed or
-    /// deleted elsewhere since.
+    /// The same now, but as the server lists them (`fresh_labels`): for a reload. `labels`
+    /// can answer with a list up to 10 seconds old, which is fine at launch but misses a
+    /// folder just made, renamed or deleted elsewhere.
     pub(super) fn relist_labels(&mut self, cx: &mut Context<Self>) {
         self.list_labels(true, |client| client.fresh_labels(), cx);
     }
