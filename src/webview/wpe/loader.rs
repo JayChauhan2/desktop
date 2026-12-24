@@ -220,24 +220,15 @@ mod tests {
     use super::*;
 
     /// The linker no longer says so: the glue built with the app opens, is the app's, and has
-    /// every function the app asks it for.
+    /// every function the app asks it for, and its WebKit can draw without the GPU.
     #[test]
     fn the_glue_built_with_the_app_opens() {
         if BUILD.is_none() {
             return;
         }
-        let opened = open(&Path::new(env!("OUT_DIR")).join(NAME));
-        assert_eq!(opened.err(), None);
-    }
-}
-
-#[cfg(all(test, nimbra_wpe))]
-mod tests {
-    /// A WPE WebKit that renamed one would draw emails on the GPU again.
-    #[test]
-    fn webkit_has_the_settings_that_keep_emails_off_the_gpu() {
-        let fns = super::get().unwrap();
+        let glue = open(&Path::new(env!("OUT_DIR")).join(NAME)).unwrap();
+        // A WPE WebKit that renamed one of the settings would draw emails on the GPU again.
         // SAFETY: takes nothing, and needs no display or view.
-        assert_ne!(unsafe { (fns.nimbra_wpe_draws_without_gpu)() }, 0);
+        assert_ne!(unsafe { (glue.web.nimbra_wpe_draws_without_gpu)() }, 0);
     }
 }
