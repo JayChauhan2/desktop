@@ -47,24 +47,28 @@ fn dark_surface() -> (f64, f64, f64) {
 }
 
 /// Whether WebKit must draw the mail on the GPU: the processor draws everything else the
-/// same (`glue.c`), but flattens 3D (perspective, turns out of the page) and leaves out the
-/// blur of `backdrop-filter`. Only what is written as CSS counts, not the word "perspective"
-/// in a sentence; nor does `translateZ`, which moves nothing without a perspective.
+/// same (`glue.c`), but flattens 3D (perspective, turns out of the page), shows a back that
+/// is hidden, and leaves out the blur of `backdrop-filter`. Only what is written as CSS
+/// counts, not the word "perspective" in a sentence; nor does `translateZ`, which moves
+/// nothing without a perspective.
 fn needs_gpu(html: &str) -> bool {
     let html = html.to_ascii_lowercase();
     [
-        "perspective:",
-        "perspective :",
         "perspective(",
         "rotate3d(",
         "rotatex(",
         "rotatey(",
         "matrix3d(",
         "preserve-3d",
+        "backface-visibility",
         "backdrop-filter",
     ]
     .iter()
     .any(|css| html.contains(css))
+        || html.split("perspective").skip(1).any(|after| {
+            let after = after.trim_start();
+            after.starts_with(':') || after.starts_with("/*")
+        })
 }
 
 /// The main thread's side of a view, shared with what draws it and its events (`super`).
@@ -86,6 +90,8 @@ pub(super) struct Shared {
     zoom: Cell<f32>,
     /// The view's size as last given, in points.
     given: Cell<(i32, i32)>,
+    /// What is left of the sideways scrolling until it makes a whole point (`whole_points`).
+    sideways: Cell<f32>,
     /// Asked to be on screen (`set_visible`), and whether WebKit was told it is.
     shown: Cell<bool>,
     visible: Cell<bool>,
@@ -305,6 +311,7 @@ impl WpeView {
             scale: Cell::new(scale),
             zoom: Cell::new(1.),
             given: Cell::new((1, 1)),
+            sideways: Cell::new(0.),
             shown: Cell::new(false),
             visible: Cell::new(false),
             last: Cell::new(None),
@@ -388,8 +395,9 @@ impl WpeView {
     }
 
     fn load(&self, html: &str) {
-        // A new page starts at its top.
+        // A new page starts at its top, with nothing left to scroll.
         self.shared.anchor.set(0.);
+        self.shared.sideways.set(0.);
         let html = c_string(html);
         on_view(self.shared.id, move |fns, view, sink| {
             sink.loads.set(sink.loads.get() + 1);
@@ -711,12 +719,16 @@ impl WpeView {
             if dx.abs() <= dy.abs() {
                 return;
             }
+            cx.stop_propagation();
+            let dx = s.whole_points(dx, precise != 0);
+            if dx == 0. {
+                return;
+            }
             let (x, y) = s.local(event.position);
             let mods = modifiers(&event.modifiers, 0);
             s.send(move |fns, view| unsafe {
                 (fns.nimbra_wpe_view_scroll)(view, dx as f64, 0., precise, x, y, mods)
             });
-            cx.stop_propagation();
         });
         // Keys the app has no use for, while the email has the keyboard.
         let s = self.shared.clone();
@@ -753,6 +765,21 @@ impl Shared {
         } else {
             (1., 1., 1.)
         }
+    }
+
+    /// `dx` of a sideways scroll, only as much of it as moves the page by whole points; the
+    /// rest waits for the next. Drawing without the GPU, WebKit rounds down where the page is
+    /// after each step, and a wheel's notch comes in some 25 of them.
+    fn whole_points(&self, dx: f32, precise: bool) -> f32 {
+        // The points WebKit makes of 1: a touchpad's, or a wheel's line, by the view's width.
+        let one = if precise {
+            2.5
+        } else {
+            (self.given.get().0.max(1) as f32).powf(2. / 3.).floor()
+        };
+        let points = self.sideways.get() + dx * one;
+        self.sideways.set(points.fract());
+        points.trunc() / one
     }
 
     fn send(&self, work: impl FnOnce(&'static super::Fns, loader::View) + Send + 'static) {
@@ -924,12 +951,18 @@ mod tests {
             "transform:matrix3d(1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1)",
             "transform-style:preserve-3d",
             "-webkit-backdrop-filter:blur(4px)",
+            "rotate: y 180deg; backface-visibility: hidden",
+            "rotate:1 1 0 45deg;-webkit-backface-visibility:hidden",
+            "perspective\t:400px",
+            "perspective \n :400px",
+            "perspective/* near */:400px",
         ] {
             assert!(needs_gpu(&format!("<p style=\"{css}\">Sale</p>")), "{css}");
         }
         for html in [
             "",
             "<p>A new perspective (ours) on 3D-printing</p>",
+            "<a href=\"https://example.com/perspective/?a=perspective&amp;b=1\">Perspective &rarr;</a>",
             "<p style=\"transform:rotate(3deg) translate3d(0,0,0) translateZ(0);filter:blur(1px)\">Sale</p>",
             "<style>@keyframes a{to{opacity:0}} p{animation:a 1s infinite}</style><p>Sale</p>",
         ] {
