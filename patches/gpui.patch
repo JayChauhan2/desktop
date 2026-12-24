@@ -1,8 +1,9 @@
-Nimbra's patch to GPUI, and to accesskit_unix (the AT-SPI adapter GPUI's Linux windows use).
+Nimbra's patch to GPUI, to accesskit_unix (the AT-SPI adapter GPUI's Linux windows use) and to
+cosmic-text (which lays out GPUI's text on Linux).
 
 Base: GPUI 0.3.0 from crates.io: gpui, gpui_platform_apple, gpui_platform_linux,
 gpui_platform_macos, gpui_platform_windows, gpui_renderer_d3d11 and gpui_renderer_wgpu; and
-accesskit_unix 0.22.1
+accesskit_unix 0.22.1 and cosmic-text 0.19.0
 (versions and checksums in scripts/gpui-patch.sh).
 scripts/gpui-patch.sh sync unpacks each into third_party/gpui/<crate> (gitignored) and applies
 this patch; Cargo uses those folders through [patch.crates-io] in Cargo.toml.
@@ -177,6 +178,13 @@ is what GTK's AtkSocket does for WebKitGTK. With no plug set nothing is looked u
 the walk for a plug's node runs only while a screen reader has the adapter active. Send it
 upstream (github.com/AccessKit/accesskit) and drop it once AccessKit can embed a foreign
 AT-SPI object.
+
+cosmic-text 0.19.0 (font/system.rs), for the first frame: it orders every installed font for
+each family, weight and style it lays text out in, and opened the file of each font of another
+weight, each time, to see whether a variable one covers the weight asked for. FontSystem now
+keeps the weights each font covers (cleared by db_mut, as its matches are), so a file is read
+once. The order is the same. Send it upstream (github.com/pop-os/cosmic-text) and drop it once
+a release has it.
 
 Send these upstream (github.com/zed-industries/gpui); remove each part once a release has
 it, and this patch, scripts/gpui-patch.sh and [patch.crates-io] once none is left.
@@ -1192,6 +1200,96 @@ index d7c558c57c600346d78cc5d09171ef84d8268a8c..6248c7d2217e7af48c7a0bbe41de2996
  
  pub use adapter::Adapter;
 +pub use embed::{embedded_child_answered, on_embedded_child_answered, set_embedded_child};
+diff --git a/third_party/gpui/cosmic-text/src/font/system.rs b/third_party/gpui/cosmic-text/src/font/system.rs
+index 65422895c6cc0e14baae74391b49514e3c6f0b80..2583f01c21b06175d8fc1fcb29d1dfaf23814056 100644
+--- a/third_party/gpui/cosmic-text/src/font/system.rs
++++ b/third_party/gpui/cosmic-text/src/font/system.rs
+@@ -29,19 +29,33 @@ pub struct FontMatchKey {
+     pub(crate) variable_weight_match: bool,
+ }
+ 
++/// The weights each variable face covers, `None` for a face without a `wght` axis.
++type WeightRanges = HashMap<fontdb::ID, Option<(f32, f32)>>;
++
+ impl FontMatchKey {
+-    fn new(attrs: &Attrs, face: &FaceInfo, db: &fontdb::Database) -> FontMatchKey {
++    fn new(
++        attrs: &Attrs,
++        face: &FaceInfo,
++        db: &fontdb::Database,
++        weight_ranges: &mut WeightRanges,
++    ) -> FontMatchKey {
+         // TODO: smarter way of detecting emoji
+         let not_emoji = !face.post_script_name.contains("Emoji");
+         let font_weight_diff = attrs.weight.0.abs_diff(face.weight.0);
+ 
++        // Reading the axis opens the face's file, so each face is read once.
+         let variable_weight_match = font_weight_diff != 0
+-            && db.with_face_data(face.id, |font_data, face_index| {
+-                let font_ref = skrifa::FontRef::from_index(font_data, face_index).ok()?;
+-                let axis = font_ref.axes().get_by_tag(skrifa::Tag::new(b"wght"))?;
+-                let w = attrs.weight.0 as f32;
+-                Some(w >= axis.min_value() && w <= axis.max_value())
+-            }) == Some(Some(true));
++            && weight_ranges
++                .entry(face.id)
++                .or_insert_with(|| {
++                    db.with_face_data(face.id, |font_data, face_index| {
++                        let font_ref = skrifa::FontRef::from_index(font_data, face_index).ok()?;
++                        let axis = font_ref.axes().get_by_tag(skrifa::Tag::new(b"wght"))?;
++                        Some((axis.min_value(), axis.max_value()))
++                    })
++                    .flatten()
++                })
++                .is_some_and(|(min, max)| (min..=max).contains(&f32::from(attrs.weight.0)));
+         let font_weight = face.weight.0;
+         let font_stretch_diff = attrs.stretch.to_number().abs_diff(face.stretch.to_number());
+         let font_stretch = face.stretch.to_number();
+@@ -153,6 +167,9 @@ pub struct FontSystem {
+     /// Cache for font matches.
+     font_matches_cache: HashMap<FontMatchAttrs, Arc<Vec<FontMatchKey>>>,
+ 
++    /// Cache for the weights variable faces cover.
++    weight_ranges: WeightRanges,
++
+     /// Scratch buffer for shaping and laying out.
+     pub(crate) shape_buffer: ShapeBuffer,
+ 
+@@ -262,6 +279,7 @@ impl FontSystem {
+             per_script_monospace_font_ids,
+             font_cache: HashMap::default(),
+             font_matches_cache: HashMap::default(),
++            weight_ranges: HashMap::default(),
+             font_codepoint_support_info_cache: HashMap::default(),
+             monospace_fallbacks_buffer: BTreeSet::default(),
+             #[cfg(feature = "shape-run-cache")]
+@@ -290,6 +308,7 @@ impl FontSystem {
+     /// Get a mutable reference to the database.
+     pub fn db_mut(&mut self) -> &mut fontdb::Database {
+         self.font_matches_cache.clear();
++        self.weight_ranges.clear();
+         &mut self.db
+     }
+ 
+@@ -373,7 +392,7 @@ impl FontSystem {
+                 let mut font_match_keys = self
+                     .db
+                     .faces()
+-                    .map(|face| FontMatchKey::new(attrs, face, &self.db))
++                    .map(|face| FontMatchKey::new(attrs, face, &self.db, &mut self.weight_ranges))
+                     .collect::<Vec<_>>();
+ 
+                 // Sort so we get the keys with weight_offset=0 first
+@@ -399,7 +418,8 @@ impl FontSystem {
+                         font_match_keys.insert(0, match_key);
+                     } else if let Some(face) = self.db.face(id) {
+                         // else insert in front
+-                        let match_key = FontMatchKey::new(attrs, face, &self.db);
++                        let match_key =
++                            FontMatchKey::new(attrs, face, &self.db, &mut self.weight_ranges);
+                         font_match_keys.insert(0, match_key);
+                     } else {
+                         log::error!("Could not get face from db, that should've been there.");
 diff --git a/third_party/gpui/gpui/examples/image/image.rs b/third_party/gpui/gpui/examples/image/image.rs
 index a2a9030d35c4bc60793131bac8e7b9924162e0f6..8fc1221e037bb49b12639426aa27f26b88f9a7d4 100644
 --- a/third_party/gpui/gpui/examples/image/image.rs
