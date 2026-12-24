@@ -719,6 +719,14 @@ impl MailViews {
         if !wanted.is_empty() {
             self.resting = None;
         }
+        // The link under the pointer goes with its email: when that one is opened again, the
+        // pointer may be elsewhere.
+        let slots = &self.slots;
+        self.peek.link.take_if(|(id, _)| {
+            !wanted
+                .iter()
+                .any(|w| w.open && slots.get(&w.key).is_some_and(|slot| slot.id == *id))
+        });
         // Nothing else of the app's over the emails: a hole where the link shows.
         let cover = cover.or_else(|| self.peek_hole());
         // Left now: hidden, and kept if among the last `KEEP_LEFT` left; older ones go.
@@ -736,6 +744,7 @@ impl MailViews {
         });
         for key in gone {
             if let Some(slot) = self.slots.get(&key) {
+                slot.open.set(false);
                 slot.view.set_visible(false);
                 // Pictures are for the conversation on screen only (they are large).
                 slot.drop_snapshot();
@@ -1835,6 +1844,17 @@ mod tests {
             views.keep_left_of(|id| id == "c3");
             assert!(views.left.is_empty());
         }
+    }
+
+    #[gpui::test]
+    fn the_link_under_the_pointer_goes_with_its_email(cx: &mut gpui::TestAppContext) {
+        let (mut views, _events) = MailViews::new();
+        views.handle(Event::Link(7, Some("https://example.com/".into())));
+        assert!(views.peek.link.is_some());
+        // A plain mail opened: the next email starts with no link.
+        cx.add_empty_window()
+            .update(|window, cx| views.rest(window, cx));
+        assert!(views.peek.link.is_none());
     }
 
     #[test]

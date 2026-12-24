@@ -478,6 +478,14 @@ impl WpeView {
             // send keys to it, so the app could not take them back (`Nimbra::render`).
             // Its next paint makes another.
             self.shared.focus.borrow_mut().take();
+            // WebKit is told the pointer left it, which a hidden email no longer hears
+            // (`listen`): shown again, it would not say when the pointer is on the same link.
+            if self.shared.inside.replace(false) {
+                // SAFETY: a live view.
+                self.shared.send(|fns, view| unsafe {
+                    (fns.nimbra_wpe_view_pointer)(view, 3, -1., -1., 0, 0, 0)
+                });
+            }
         }
         self.shared.shown.set(visible);
         self.update_visible();
