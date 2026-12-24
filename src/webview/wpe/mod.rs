@@ -1,7 +1,8 @@
 //! WPE WebKit on Linux: emails rendered offscreen and drawn by the app itself, as part of its
 //! own frame (`view.rs`), with the app's mouse and keyboard fed back in.
 //!
-//! - The glue (`glue.c`) is C, built by `build.rs` and linked with WPE WebKit (`loader.rs`).
+//! - The glue (`glue.c`) is C, built by `build.rs` and linked with WPE WebKit; the app opens
+//!   both at the first web view (`loader.rs`).
 //! - WebKit runs on a thread of its own ("nimbra-wpe"), with its own GLib main context. The
 //!   app hands it work with `run`; what WebKit says comes back to the main thread as
 //!   `Event`s, handled by the task `install` starts.
@@ -30,15 +31,19 @@ pub use editor::WpeEditor;
 pub use loader::Fns;
 pub use view::{EmailMenu, EmailMenuItem, WpeView};
 
-/// Whether the app's web views are WPE's: in a build with WPE WebKit (`cfg(nimbra_wpe)`),
-/// where its sandbox can run (`sandbox::check`). Decided once, at the first ask; otherwise
-/// emails show in Nimbra's own reader and messages are written in the plain editor, and
-/// the log says why.
+/// Whether the app's web views are WPE's: in a build with WPE WebKit whose glue is there
+/// (`loader::file`), where its sandbox can run (`sandbox::check`). Decided once, at the
+/// first ask, at launch, without loading WebKit; otherwise emails show in Nimbra's own
+/// reader and messages are written in the plain editor, and the log says why. The same
+/// when WebKit then can't be loaded (`run` says so).
 pub fn chosen() -> bool {
     static CHOSEN: OnceLock<bool> = OnceLock::new();
     *CHOSEN.get_or_init(|| {
-        if loader::get().is_none() {
-            eprintln!("nimbra: built without WPE WebKit: emails show in Nimbra's own reader");
+        if loader::file().is_none() {
+            eprintln!(
+                "nimbra: no WPE WebKit (built without it, or its files are missing): emails \
+                 show in Nimbra's own reader"
+            );
             return false;
         }
         match sandbox::check() {
@@ -54,13 +59,19 @@ pub fn chosen() -> bool {
     })
 }
 
-/// The glue's functions, for code that runs on WebKit's thread (`run`).
+/// The glue's functions, for code that runs on WebKit's thread (`run`). Loads WebKit the
+/// first time.
 pub fn fns() -> Option<&'static Fns> {
     chosen().then(loader::get).flatten()
 }
 
+/// Printing's functions in the glue, likewise.
+pub fn print_fns() -> Option<&'static crate::print_linux::Fns> {
+    chosen().then(loader::print).flatten()
+}
+
 /// Runs `work` on WebKit's thread, after what was handed to it before; false (and `work`
-/// dropped) when WPE is not in use. Starts the thread the first time.
+/// dropped) when WPE is not in use. Loads WebKit and starts the thread the first time.
 pub fn run(work: impl FnOnce() + Send + 'static) -> bool {
     match context() {
         Some(context) => {

@@ -1,7 +1,7 @@
 // Nimbra's glue to WPE WebKit: web views rendered offscreen into shared-memory buffers,
 // which the app draws itself (`src/webview/wpe/`), with its input fed back in.
 //
-// The API is the `nimbra_wpe_*` functions below and nothing else (`loader.rs`, which declares
+// The API is the `nimbra_wpe_*` names below and nothing else (`loader.rs`, which declares
 // them for the app): the app never calls WebKit itself.
 //
 // Threads: every function runs on the one thread that runs WebKit, with its own GLib main
@@ -12,6 +12,9 @@
 // callbacks are only valid during the call.
 //
 // Other C files in this folder go into the same library (the input method, printing).
+//
+// The app opens this library at its first web view, by when an update may have replaced the
+// file: `nimbra_wpe_build` says which build it is, and the app uses only its own.
 
 #include <wpe/webkit.h>
 #include <wpe/wpe-platform.h>
@@ -78,6 +81,8 @@ enum {
 };
 
 static NimbraWpeHost host;
+
+const char nimbra_wpe_build[] = NIMBRA_WPE_BUILD;
 
 // ---- The display, toplevel, view and clipboard WebKit draws through -------------------
 
