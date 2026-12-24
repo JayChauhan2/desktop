@@ -7,6 +7,10 @@
 - **A see-through sidebar on Linux.** The desktop now shows softly blurred through the sidebar, as on the Mac. It needs a Wayland desktop that blurs behind windows, such as KDE Plasma, GNOME 51, Hyprland, niri or COSMIC. On X11, with the desktop's blur turned off or with increased contrast, the sidebar stays solid.
 - **A see-through sidebar on Windows.** Your desktop picture now shows softly blurred through the sidebar, as on the Mac, and stays in place as you move the window. It follows the picture when you change it, on each monitor. With Windows' Transparency effects turned off, or with a contrast theme or increased contrast, the sidebar stays solid.
 
+### Changed
+
+- **Inbox categories are off until you pick them, on Gmail too.** Gmail accounts showed People, Notifications and Newsletters in the sidebar unasked. If you never picked a style for an account, its mail is now all in Inbox; to have them back, choose Categories in Settings › Accounts, on the account's page. A style you picked stays.
+
 ### Fixed
 
 - **A first launch opens on Connect your inbox again.** With no account added yet, Nimbra stayed on the loading screen instead of asking which account to connect. Thanks, [SpaceMan2049](https://github.com/SpaceMan2049), for the report.

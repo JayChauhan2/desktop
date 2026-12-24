@@ -1327,6 +1327,24 @@ fn a_launch_left_on_all_inboxes_opens_there_at_once() {
 }
 
 #[test]
+fn a_launch_left_on_a_category_no_account_has_opens_all_inboxes() {
+    let (work, home) = (
+        server_with("me@work.example", "w1"),
+        server_with("me@home.example", "h1"),
+    );
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_after(&mut app, &[work, home], |ids| {
+        let people = View::every(View::Primary);
+        let place = crate::place::Place::of(&ids[0], people, None).expect("a place");
+        crate::place::save(place);
+    });
+    assert_eq!(nimbra.read_with(cx, |n, _| n.mailbox), View::ALL_INBOXES);
+    let mut listed = rows(&nimbra, cx);
+    listed.sort();
+    assert_eq!(listed, ["h1", "w1"]);
+}
+
+#[test]
 fn undo_in_all_inboxes_puts_back_each_accounts_copy_of_the_same_thread() {
     // One email to both addresses: an IMAP thread id is the root message's, the same in both.
     let (work, home) = (

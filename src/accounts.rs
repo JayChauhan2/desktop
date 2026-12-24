@@ -226,7 +226,13 @@ impl Nimbra {
     /// The inbox categories the sidebar lists (`listing::split_mailboxes`): the shown
     /// account's, or under All inboxes every account's together (at least its inbox).
     pub(super) fn shown_split(&self) -> Vec<View> {
-        let styles: Vec<CategoryStyle> = if self.every_mode() {
+        self.split_of(self.every_mode())
+    }
+
+    /// The inbox categories of every account in the Space together (`every`), or of the
+    /// account shown.
+    pub(super) fn split_of(&self, every: bool) -> Vec<View> {
+        let styles: Vec<CategoryStyle> = if every {
             self.settings
                 .space_accounts()
                 .map(|a| self.settings.categories(a))
@@ -245,7 +251,6 @@ impl Nimbra {
                 .iter()
                 .any(|s| nimbra_core::listing::split_mailboxes(*s).contains(view))
         };
-        let every = self.every_mode();
         [
             View::Inbox,
             View::Priority,
