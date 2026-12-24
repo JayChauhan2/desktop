@@ -6,6 +6,10 @@
 
 - **Four more color sets.** Catppuccin, Tokyo Night, Gruvbox and Rosé Pine join Settings › Appearance › Colors, each with a light and a dark version, and Custom can start from any of them. Thanks, [MDrueke](https://github.com/MDrueke).
 
+### Changed
+
+- **Nimbra starts faster on Linux and uses less memory.** With a graphics card that supports Vulkan, your mail shows a little sooner, Settings and address suggestions open more quickly, and Nimbra takes less of the computer's and the graphics card's memory.
+
 ### Fixed
 
 - **An API key goes only to the service it was saved for.** With Another service in Settings › AI, the saved key was sent to any address typed after it, or set by a restored settings backup. It now stays with its own service, Settings says which one that is, and Nimbra asks again before mail goes to another. Thanks, [corentinclichy](https://github.com/corentinclichy).

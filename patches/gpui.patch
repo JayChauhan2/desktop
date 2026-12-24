@@ -115,6 +115,18 @@ gpui, gpui_platform_linux (Wayland) and gpui_renderer_wgpu, for the see-through 
 - An underline's opacity was applied twice (shaders.wgsl), so a see-through one came out too
   faint; Metal's shader applies it once.
 
+gpui, gpui_platform_linux (Wayland) and gpui_renderer_wgpu, for a quicker start and less memory
+on Linux:
+- WgpuContext::new asks wgpu for Vulkan alone first. With OpenGL in the instance too, wgpu opens
+  an OpenGL context at once (EGL, Mesa, LLVM) and keeps it as long as the app runs, though Vulkan
+  draws. A hardware GPU on Vulkan came before OpenGL already, so the one chosen is the same; with
+  none that can draw the window, both are asked for, as before.
+- The shaders and pipelines are built once per device and shared by its windows (PipelineCache).
+  Each window built its own, and all of them again when it turned opaque or see-through.
+- WindowParams has the window's background and decorations, so a Wayland window's renderer is
+  right from the start: it was made see-through, then changed for an opaque window.
+- GPU memory is taken in blocks of 4 MB, not of 8 MB and up, which stayed half empty.
+
 gpui (accessibility: view.rs, element.rs, elements/div.rs, window.rs, window/a11y.rs, the test
 platform), for screen readers in Nimbra's windows:
 - A cached view is drawn again, not reused, while assistive technology is connected. The
@@ -2050,7 +2062,7 @@ index 1ca888b67bc592a742e6ab684e319872c91de420..e2b3a4132e28a86c10b0421664ff6357
          keystrokes: &'a str,
          action: Box<dyn Action>,
 diff --git a/third_party/gpui/gpui/src/platform.rs b/third_party/gpui/gpui/src/platform.rs
-index 5607135c957c8cdea4416833bf61834366b82fdf..97106ae57310f46ad9ffbc23613d13e4fd9dc3db 100644
+index 5607135c957c8cdea4416833bf61834366b82fdf..7577c79904ffe53d92383724af7bd10620a4280c 100644
 --- a/third_party/gpui/gpui/src/platform.rs
 +++ b/third_party/gpui/gpui/src/platform.rs
 @@ -314,6 +314,30 @@ pub enum WindowingRequest {
@@ -2114,7 +2126,19 @@ index 5607135c957c8cdea4416833bf61834366b82fdf..97106ae57310f46ad9ffbc23613d13e4
      fn minimize(&self);
      fn zoom(&self);
      fn toggle_fullscreen(&self);
-@@ -3379,6 +3412,9 @@ pub enum ClipboardEntry {
+@@ -2974,6 +3007,11 @@ pub struct WindowParams {
+ 
+     pub window_min_size: Option<Size<Pixels>>,
+ 
++    /// Nimbra: what the window asks for right after it is made (`set_background_appearance`,
++    /// `request_decorations`), so Wayland's is made opaque or see-through at once.
++    pub window_background: WindowBackgroundAppearance,
++    pub window_decorations: WindowDecorations,
++
+     #[cfg(target_os = "macos")]
+     pub tabbing_identifier: Option<String>,
+ 
+@@ -3379,6 +3417,9 @@ pub enum ClipboardEntry {
      ExternalPaths(crate::ExternalPaths),
  }
  
@@ -2124,7 +2148,7 @@ index 5607135c957c8cdea4416833bf61834366b82fdf..97106ae57310f46ad9ffbc23613d13e4
  impl ClipboardItem {
      /// Create a new ClipboardItem::String with no associated metadata
      pub fn new_string(text: String) -> Self {
-@@ -3406,6 +3442,18 @@ impl ClipboardItem {
+@@ -3406,6 +3447,18 @@ impl ClipboardItem {
          }
      }
  
@@ -2250,10 +2274,37 @@ index 8173b28fdd4f641830333013764d2547be1651f1..36e21f7c40dce20507455b8c16801923
                      let prepaint_start = window.prepaint_index();
                      window.reuse_prepaint(element_state.prepaint_range.clone());
 diff --git a/third_party/gpui/gpui/src/window.rs b/third_party/gpui/gpui/src/window.rs
-index 1e993e6493892a51fa90956743cc259efdbeb32e..faf7d48cae78baf7c1c068dd4ec24708441c322f 100644
+index 1e993e6493892a51fa90956743cc259efdbeb32e..f498f29593ee2229f331cd913e97bf5cbc3b91fc 100644
 --- a/third_party/gpui/gpui/src/window.rs
 +++ b/third_party/gpui/gpui/src/window.rs
-@@ -3454,17 +3454,24 @@ impl Window {
+@@ -1983,6 +1983,7 @@ impl Window {
+                 .map(Window::window_bounds);
+             default_bounds(active_window_bounds, display.as_deref())
+         });
++        let window_decorations = window_decorations.unwrap_or(WindowDecorations::Server);
+         let mut platform_window = cx.platform.open_window(
+             handle,
+             WindowParams {
+@@ -1997,6 +1998,8 @@ impl Window {
+                 show,
+                 display_id,
+                 window_min_size,
++                window_background,
++                window_decorations,
+                 app_id: app_id.clone(),
+                 icon,
+                 #[cfg(target_os = "macos")]
+@@ -2032,8 +2035,7 @@ impl Window {
+         let next_frame_callbacks: Rc<RefCell<Vec<FrameCallback>>> = Default::default();
+         let input_rate_tracker = Rc::new(RefCell::new(InputRateTracker::default()));
+ 
+-        platform_window
+-            .request_decorations(window_decorations.unwrap_or(WindowDecorations::Server));
++        platform_window.request_decorations(window_decorations);
+         platform_window.set_background_appearance(window_background);
+ 
+         match window_bounds {
+@@ -3454,17 +3456,24 @@ impl Window {
      /// by the platform's resize callback, but exposed publicly for test infrastructure.
      pub fn bounds_changed(&mut self, cx: &mut App) {
          let scale_factor = self.platform_window.scale_factor();
@@ -2281,7 +2332,7 @@ index 1e993e6493892a51fa90956743cc259efdbeb32e..faf7d48cae78baf7c1c068dd4ec24708
  
          self.bounds_observers
              .clone()
-@@ -3762,6 +3769,13 @@ impl Window {
+@@ -3762,6 +3771,13 @@ impl Window {
              .set_background_appearance(background_appearance);
      }
  
@@ -2295,7 +2346,7 @@ index 1e993e6493892a51fa90956743cc259efdbeb32e..faf7d48cae78baf7c1c068dd4ec24708
      /// Mark the window as dirty at the platform level.
      pub fn set_window_edited(&mut self, edited: bool) {
          self.platform_window.set_edited(edited);
-@@ -5617,6 +5631,19 @@ impl Window {
+@@ -5617,6 +5633,19 @@ impl Window {
          ));
      }
  
@@ -2315,7 +2366,7 @@ index 1e993e6493892a51fa90956743cc259efdbeb32e..faf7d48cae78baf7c1c068dd4ec24708
      /// Paint an underline into the scene for the next frame at the current z-index.
      ///
      /// This method should only be called as part of the paint phase of element drawing.
-@@ -6613,6 +6640,15 @@ impl Window {
+@@ -6613,6 +6642,15 @@ impl Window {
          self.last_input_modality = match &event {
              PlatformInput::KeyDown(_) => InputModality::Keyboard,
              PlatformInput::MouseMove(_) | PlatformInput::MouseDown(_) => InputModality::Mouse,
@@ -2331,7 +2382,7 @@ index 1e993e6493892a51fa90956743cc259efdbeb32e..faf7d48cae78baf7c1c068dd4ec24708
              PlatformInput::Touch(_) => InputModality::Touch,
              _ => self.last_input_modality,
          };
-@@ -7661,6 +7697,13 @@ impl Window {
+@@ -7661,6 +7699,13 @@ impl Window {
          self.platform_window.activate();
      }
  
@@ -2345,7 +2396,7 @@ index 1e993e6493892a51fa90956743cc259efdbeb32e..faf7d48cae78baf7c1c068dd4ec24708
      /// Requests that the operating system draw attention to this window.
      pub fn request_attention(&self) {
          self.platform_window.request_attention();
-@@ -8088,7 +8131,16 @@ impl Window {
+@@ -8088,7 +8133,16 @@ impl Window {
  
          // Fall back to built-in action handling.
          match request.action {
@@ -2362,7 +2413,7 @@ index 1e993e6493892a51fa90956743cc259efdbeb32e..faf7d48cae78baf7c1c068dd4ec24708
                  if let Some(bounds) = self.a11y.node_bounds.get(&request.target_node).copied() {
                      let center = bounds.center();
                      let mouse_down = PlatformInput::MouseDown(crate::MouseDownEvent {
-@@ -8128,6 +8180,106 @@ impl Window {
+@@ -8128,6 +8182,106 @@ impl Window {
          }
      }
  
@@ -3678,7 +3729,7 @@ index 0000000000000000000000000000000000000000..52ea55cfb4a3f377424f8a258e57793f
 +    }
 +}
 diff --git a/third_party/gpui/gpui_platform_linux/src/linux/wayland/window.rs b/third_party/gpui/gpui_platform_linux/src/linux/wayland/window.rs
-index d3df641e19c1717b94cf0fd83d1de8899c7b6546..4a4d106f3594c78b4636c9150016c08373144786 100644
+index d3df641e19c1717b94cf0fd83d1de8899c7b6546..b6ac601e734db472cad5bc56ed5c5694473df56a 100644
 --- a/third_party/gpui/gpui_platform_linux/src/linux/wayland/window.rs
 +++ b/third_party/gpui/gpui_platform_linux/src/linux/wayland/window.rs
 @@ -128,6 +128,8 @@ pub struct WaylandWindowState {
@@ -3690,15 +3741,67 @@ index d3df641e19c1717b94cf0fd83d1de8899c7b6546..4a4d106f3594c78b4636c9150016c083
      fullscreen: bool,
      maximized: bool,
      /// `Hidden` while the `xdg_toplevel` `suspended` state (xdg-shell v6) is set.
-@@ -633,6 +635,7 @@ impl WaylandWindowState {
+@@ -555,6 +557,14 @@ pub struct WaylandWindowStatePtr {
+     frame_ping: Ping,
+ }
+ 
++fn is_transparent(
++    decorations: WindowDecorations,
++    background_appearance: WindowBackgroundAppearance,
++) -> bool {
++    decorations == WindowDecorations::Client
++        || background_appearance != WindowBackgroundAppearance::Opaque
++}
++
+ impl WaylandWindowState {
+     pub(crate) fn new(
+         handle: AnyWindowHandle,
+@@ -576,6 +586,13 @@ impl WaylandWindowState {
+                 .size
+                 .map(|dimension| px(f32::from(dimension).max(1.0)));
+         }
++        // Nimbra: as `request_decorations` and `set_background_appearance` leave them right
++        // after, so the renderer isn't made for a see-through window and then an opaque one.
++        let decorations = match surface_state.decoration() {
++            Some(_) => options.window_decorations,
++            None => WindowDecorations::Client,
++        };
++        let background_appearance = options.window_background;
+         let renderer = {
+             let raw_window = RawWindow {
+                 window: surface.id().as_ptr().cast::<c_void>(),
+@@ -591,7 +608,7 @@ impl WaylandWindowState {
+                     width: DevicePixels(f32::from(bounds.size.width) as i32),
+                     height: DevicePixels(f32::from(bounds.size.height) as i32),
+                 },
+-                transparent: true,
++                transparent: is_transparent(decorations, background_appearance),
+                 // Prefer Mailbox to avoid blocking. Falls back to FIFO if Mailbox is unsupported.
+                 preferred_present_mode: Some(wgpu::PresentMode::Mailbox),
+             };
+@@ -631,8 +648,9 @@ impl WaylandWindowState {
+             bounds,
+             scale: 1.0,
              input_handler: None,
-             decorations: WindowDecorations::Client,
-             background_appearance: WindowBackgroundAppearance::Opaque,
+-            decorations: WindowDecorations::Client,
+-            background_appearance: WindowBackgroundAppearance::Opaque,
++            decorations,
++            background_appearance,
 +            background_blur_bounds: None,
              fullscreen: false,
              maximized: false,
              visibility: WindowVisibility::Visible,
-@@ -1930,6 +1933,14 @@ impl PlatformWindow for WaylandWindow {
+@@ -657,8 +675,7 @@ impl WaylandWindowState {
+     }
+ 
+     pub fn is_transparent(&self) -> bool {
+-        self.decorations == WindowDecorations::Client
+-            || self.background_appearance != WindowBackgroundAppearance::Opaque
++        is_transparent(self.decorations, self.background_appearance)
+     }
+ 
+     fn update_subpixel_layout(&mut self) {
+@@ -1930,6 +1947,14 @@ impl PlatformWindow for WaylandWindow {
          }
      }
  
@@ -3713,7 +3816,7 @@ index d3df641e19c1717b94cf0fd83d1de8899c7b6546..4a4d106f3594c78b4636c9150016c083
      fn request_attention(&self) {}
  
      fn is_active(&self) -> bool {
-@@ -1968,6 +1979,15 @@ impl PlatformWindow for WaylandWindow {
+@@ -1968,6 +1993,15 @@ impl PlatformWindow for WaylandWindow {
          self.0.request_redraw();
      }
  
@@ -3729,7 +3832,7 @@ index d3df641e19c1717b94cf0fd83d1de8899c7b6546..4a4d106f3594c78b4636c9150016c083
      fn background_appearance(&self) -> WindowBackgroundAppearance {
          self.borrow().background_appearance
      }
-@@ -2500,9 +2520,23 @@ fn update_window(mut state: RefMut<WaylandWindowState>) {
+@@ -2500,9 +2534,23 @@ fn update_window(mut state: RefMut<WaylandWindowState>) {
          .compositor
          .create_region(&state.globals.qh, ());
  
@@ -3754,7 +3857,7 @@ index d3df641e19c1717b94cf0fd83d1de8899c7b6546..4a4d106f3594c78b4636c9150016c083
          && state.decorations == WindowDecorations::Server
      {
          region.add(
-@@ -2512,6 +2546,10 @@ fn update_window(mut state: RefMut<WaylandWindowState>) {
+@@ -2512,6 +2560,10 @@ fn update_window(mut state: RefMut<WaylandWindowState>) {
              area.size.height,
          );
  
@@ -3765,7 +3868,7 @@ index d3df641e19c1717b94cf0fd83d1de8899c7b6546..4a4d106f3594c78b4636c9150016c083
          // Promise the compositor that this region of the window surface
          // contains no transparent pixels. This allows the compositor to skip
          // updating whatever is behind the surface for better performance.
-@@ -2536,15 +2574,24 @@ fn update_window(mut state: RefMut<WaylandWindowState>) {
+@@ -2536,15 +2588,24 @@ fn update_window(mut state: RefMut<WaylandWindowState>) {
                  state.background_effects = Some(background_effects);
              }
  
@@ -3794,7 +3897,7 @@ index d3df641e19c1717b94cf0fd83d1de8899c7b6546..4a4d106f3594c78b4636c9150016c083
          } else if let Some(background_effects) = state.background_effects.take() {
              background_effects.destroy();
          }
-@@ -2555,6 +2602,15 @@ fn update_window(mut state: RefMut<WaylandWindowState>) {
+@@ -2555,6 +2616,15 @@ fn update_window(mut state: RefMut<WaylandWindowState>) {
                  let blur = blur_manager.create(&state.surface, &state.globals.qh, ());
                  state.kde_blur = Some(blur);
              }
@@ -6954,11 +7057,226 @@ index 8dd2d02232995c162ac8d4bed05016368cccefda..cfe7e70f16742f072ff62b0d7a9d2e2a
  }
  
  // --- monochrome sprites --- //
+diff --git a/third_party/gpui/gpui_renderer_wgpu/src/wgpu_context.rs b/third_party/gpui/gpui_renderer_wgpu/src/wgpu_context.rs
+index a8642f82ed98a3ec819f4797b99090c1c3f5552e..5eb6a0d2b30f9d33f5fafdf10f02f83ac4e4be36 100644
+--- a/third_party/gpui/gpui_renderer_wgpu/src/wgpu_context.rs
++++ b/third_party/gpui/gpui_renderer_wgpu/src/wgpu_context.rs
+@@ -1,10 +1,13 @@
++use crate::wgpu_renderer::PipelineCache;
+ #[cfg(not(target_family = "wasm"))]
+-use crate::{WgpuRenderer, WgpuSurfaceConfig};
++use crate::{WgpuRenderer, WgpuSurfaceConfig, wgpu_renderer::create_surface};
+ #[cfg(not(target_family = "wasm"))]
+ use anyhow::Context as _;
+ #[cfg(not(target_family = "wasm"))]
+ use gpui_util::ResultExt;
+ use parking_lot::Mutex;
++#[cfg(not(target_family = "wasm"))]
++use raw_window_handle::{HasDisplayHandle, HasWindowHandle};
+ use std::sync::Arc;
+ use std::sync::atomic::{AtomicBool, Ordering};
+ use wgpu::TextureFormat;
+@@ -19,6 +22,7 @@ pub struct WgpuContext {
+     dual_source_blending: bool,
+     color_texture_format: wgpu::TextureFormat,
+     errors: Arc<DeviceErrorState>,
++    pub(crate) pipeline_cache: Arc<PipelineCache>,
+ }
+ 
+ /// Errors reported by wgpu's device-wide callbacks.
+@@ -129,24 +133,46 @@ pub struct CompositorGpuHint {
+ }
+ 
+ impl WgpuContext {
++    /// Creates a context that can draw `window`, and the window's surface, which has to come
++    /// from the context's own instance.
++    ///
++    /// Nimbra: asks for Vulkan alone first. With OpenGL in the instance too, wgpu opens an
++    /// OpenGL context at once (EGL, Mesa, LLVM) and keeps it as long as the app runs, though
++    /// Vulkan draws. A hardware GPU on Vulkan comes before any on OpenGL (`sort_adapters`), so
++    /// the choice is the same; without one, the surface and instance go and both are asked for.
+     #[cfg(not(target_family = "wasm"))]
+-    pub fn new(
+-        instance: wgpu::Instance,
+-        surface: &wgpu::Surface<'_>,
++    pub fn new<W>(
++        window: &W,
+         config: &WgpuSurfaceConfig,
+         compositor_gpu: Option<CompositorGpuHint>,
+-    ) -> anyhow::Result<Self> {
+-        Self::new_with_options(instance, surface, config, compositor_gpu, false)
+-    }
+-
+-    #[cfg(not(target_family = "wasm"))]
+-    pub fn new_rejecting_software(
+-        instance: wgpu::Instance,
+-        surface: &wgpu::Surface<'_>,
+-        config: &WgpuSurfaceConfig,
+-        compositor_gpu: Option<CompositorGpuHint>,
+-    ) -> anyhow::Result<Self> {
+-        Self::new_with_options(instance, surface, config, compositor_gpu, true)
++        reject_software: bool,
++    ) -> anyhow::Result<(Self, wgpu::Surface<'static>)>
++    where
++        W: HasWindowHandle + HasDisplayHandle + std::fmt::Debug + Send + Sync + Clone + 'static,
++    {
++        let window_handle = window
++            .window_handle()
++            .map_err(|e| anyhow::anyhow!("Failed to get window handle: {e}"))?
++            .as_raw();
++        let create = |backends: wgpu::Backends| -> anyhow::Result<_> {
++            let instance = Self::instance(backends, Some(Box::new(window.clone())));
++            let surface =
++                create_surface(&instance, window_handle).context("Failed to create surface")?;
++            let vulkan_only = backends == wgpu::Backends::VULKAN;
++            let context = Self::new_with_options(
++                instance,
++                &surface,
++                config,
++                compositor_gpu,
++                reject_software,
++                vulkan_only,
++            )?;
++            Ok((context, surface))
++        };
++        create(wgpu::Backends::VULKAN).or_else(|error| {
++            log::info!("Trying OpenGL too, as Vulkan alone cannot draw the window: {error:#}");
++            create(wgpu::Backends::VULKAN | wgpu::Backends::GL)
++        })
+     }
+ 
+     #[cfg(not(target_family = "wasm"))]
+@@ -156,6 +182,7 @@ impl WgpuContext {
+         config: &WgpuSurfaceConfig,
+         compositor_gpu: Option<CompositorGpuHint>,
+         reject_software: bool,
++        vulkan_only: bool,
+     ) -> anyhow::Result<Self> {
+         let device_id_filter = Self::device_id_filter();
+ 
+@@ -169,6 +196,7 @@ impl WgpuContext {
+                 config,
+                 compositor_gpu.as_ref(),
+                 reject_software,
++                vulkan_only,
+             ))?;
+ 
+         Ok(Self::from_native_adapter_and_device(
+@@ -208,7 +236,7 @@ impl WgpuContext {
+         any(test, feature = "bench-support", feature = "test-support")
+     ))]
+     fn create_headless() -> anyhow::Result<(Self, wgpu::TextureFormat)> {
+-        let instance = Self::instance(None);
++        let instance = Self::instance(wgpu::Backends::VULKAN | wgpu::Backends::GL, None);
+         let device_id_filter = Self::device_id_filter();
+         let (adapter, device, queue, dual_source_blending, color_texture_format, target_format) =
+             gpui::block_on(async {
+@@ -309,6 +337,11 @@ impl WgpuContext {
+             adapter.get_info().backend
+         );
+         let backend = WgpuBackend::Native(adapter.get_info().backend);
++        let pipeline_cache = Arc::new(PipelineCache::new(
++            &device,
++            dual_source_blending,
++            Self::requires_texture_instance_data(&adapter),
++        ));
+ 
+         Self {
+             instance,
+@@ -319,6 +352,7 @@ impl WgpuContext {
+             dual_source_blending,
+             color_texture_format,
+             errors,
++            pipeline_cache,
+         }
+     }
+ 
+@@ -420,6 +454,11 @@ impl WgpuContext {
+             adapter_info.name,
+             device.limits(),
+         );
++        let pipeline_cache = Arc::new(PipelineCache::new(
++            &device,
++            dual_source_blending,
++            Self::requires_texture_instance_data(&adapter),
++        ));
+ 
+         let context = Self {
+             instance,
+@@ -430,6 +469,7 @@ impl WgpuContext {
+             dual_source_blending,
+             color_texture_format,
+             errors,
++            pipeline_cache,
+         };
+         Ok(PreparedWebGraphics { context, surface })
+     }
+@@ -472,7 +512,11 @@ impl WgpuContext {
+                 label: Some("gpui_device"),
+                 required_features,
+                 required_limits,
+-                memory_hints: wgpu::MemoryHints::MemoryUsage,
++                // Nimbra: blocks of 4 MB, wgpu's smallest. `MemoryUsage` takes 8 MB, then 16
++                // and up, which a window's textures leave half empty.
++                memory_hints: wgpu::MemoryHints::Manual {
++                    suballocated_device_memory_block_size: (4 << 20)..(4 << 20),
++                },
+                 trace: wgpu::Trace::Off,
+                 experimental_features: wgpu::ExperimentalFeatures::disabled(),
+                 default_queue: wgpu::QueueDescriptor::default(),
+@@ -489,9 +533,12 @@ impl WgpuContext {
+     }
+ 
+     #[cfg(not(target_family = "wasm"))]
+-    pub fn instance(display: Option<Box<dyn wgpu::wgt::WgpuHasDisplayHandle>>) -> wgpu::Instance {
++    pub fn instance(
++        backends: wgpu::Backends,
++        display: Option<Box<dyn wgpu::wgt::WgpuHasDisplayHandle>>,
++    ) -> wgpu::Instance {
+         wgpu::Instance::new(wgpu::InstanceDescriptor {
+-            backends: wgpu::Backends::VULKAN | wgpu::Backends::GL,
++            backends,
+             flags: wgpu::InstanceFlags::default(),
+             backend_options: wgpu::BackendOptions::default(),
+             memory_budget_thresholds: wgpu::MemoryBudgetThresholds::default(),
+@@ -527,6 +574,7 @@ impl WgpuContext {
+         config: &WgpuSurfaceConfig,
+         compositor_gpu: Option<&CompositorGpuHint>,
+         reject_software: bool,
++        vulkan_only: bool,
+     ) -> anyhow::Result<(
+         wgpu::Adapter,
+         wgpu::Device,
+@@ -573,6 +621,16 @@ impl WgpuContext {
+                 continue;
+             }
+ 
++            // One on OpenGL may come before anything but a hardware GPU.
++            if vulkan_only
++                && !matches!(
++                    info.device_type,
++                    wgpu::DeviceType::DiscreteGpu | wgpu::DeviceType::IntegratedGpu
++                )
++            {
++                anyhow::bail!("{} is not a hardware GPU", info.name);
++            }
++
+             log::info!("Testing adapter: {} ({:?})...", info.name, info.backend);
+ 
+             match Self::try_adapter_with_surface(&adapter, surface, config).await {
 diff --git a/third_party/gpui/gpui_renderer_wgpu/src/wgpu_renderer.rs b/third_party/gpui/gpui_renderer_wgpu/src/wgpu_renderer.rs
-index b25f2f440f395823e004a2353b3f569263e4ec74..7fdba0c95f99a726c137e1d128bebf4f7cc461a1 100644
+index b25f2f440f395823e004a2353b3f569263e4ec74..b4a63a1b23b953248016457e382fe64ce00feb0e 100644
 --- a/third_party/gpui/gpui_renderer_wgpu/src/wgpu_renderer.rs
 +++ b/third_party/gpui/gpui_renderer_wgpu/src/wgpu_renderer.rs
-@@ -127,6 +127,8 @@ struct WgpuPipelines {
+@@ -7,6 +7,7 @@ use gpui::{
+ };
+ use gpui_util::collections::FxHashMap;
+ use log::warn;
++use parking_lot::Mutex;
+ #[cfg(not(target_family = "wasm"))]
+ use raw_window_handle::{HasDisplayHandle, HasWindowHandle};
+ use smallvec::SmallVec;
+@@ -127,6 +128,8 @@ struct WgpuPipelines {
      opaque_quads: wgpu::RenderPipeline,
      shadows: wgpu::RenderPipeline,
      path_tiles: wgpu::RenderPipeline,
@@ -6967,10 +7285,230 @@ index b25f2f440f395823e004a2353b3f569263e4ec74..7fdba0c95f99a726c137e1d128bebf4f
      underlines: wgpu::RenderPipeline,
      mono_sprites: wgpu::RenderPipeline,
      subpixel_sprites: Option<wgpu::RenderPipeline>,
-@@ -897,6 +899,32 @@ impl WgpuRendererCore {
-             &shader_module,
+@@ -170,6 +173,7 @@ struct InstanceBindings {
+     polychrome_sprites: InstanceBinding,
+ }
+ 
++#[derive(Clone)]
+ struct WgpuBindGroupLayouts {
+     globals: wgpu::BindGroupLayout,
+     instances: wgpu::BindGroupLayout,
+@@ -178,6 +182,17 @@ struct WgpuBindGroupLayouts {
+     surfaces: wgpu::BindGroupLayout,
+ }
+ 
++/// Nimbra: a device's shaders, layouts and pipelines, shared by every window drawn on it
++/// (`WgpuContext`): another window, or one that turns opaque or see-through, compiles nothing
++/// again. It goes with the context when the device is lost.
++pub(crate) struct PipelineCache {
++    bind_group_layouts: WgpuBindGroupLayouts,
++    shader_module: wgpu::ShaderModule,
++    subpixel_shader_module: Option<wgpu::ShaderModule>,
++    /// Those built so far, by target format and `premultiplied_alpha`.
++    pipelines: Mutex<Vec<(wgpu::TextureFormat, Arc<WgpuPipelines>)>>,
++}
++
+ /// Shared GPU context reference, used to coordinate device recovery across multiple windows.
+ pub type GpuContext = Rc<RefCell<Option<WgpuContext>>>;
+ 
+@@ -197,7 +212,8 @@ enum InstanceData {
+ struct WgpuResources {
+     device: Arc<wgpu::Device>,
+     queue: Arc<wgpu::Queue>,
+-    pipelines: WgpuPipelines,
++    pipelines: Arc<WgpuPipelines>,
++    pipeline_cache: Arc<PipelineCache>,
+     bind_group_layouts: WgpuBindGroupLayouts,
+     atlas_sampler: wgpu::Sampler,
+     atlas_texture_bind_groups: FxHashMap<AtlasTextureId, CachedTextureBindGroup>,
+@@ -305,47 +321,25 @@ impl WgpuRenderer {
+     where
+         W: HasWindowHandle + HasDisplayHandle + std::fmt::Debug + Send + Sync + Clone + 'static,
+     {
+-        let window_handle = window
+-            .window_handle()
+-            .map_err(|e| anyhow::anyhow!("Failed to get window handle: {e}"))?;
+-
+-        let target = wgpu::SurfaceTargetUnsafe::RawHandle {
+-            // Fall back to the display handle already provided via InstanceDescriptor::display.
+-            raw_display_handle: None,
+-            raw_window_handle: window_handle.as_raw(),
+-        };
+-
+-        // Use the existing context's instance if available, otherwise create a new one.
++        // Use the existing context if available, otherwise create a new one.
+         // The surface must be created with the same instance that will be used for
+         // adapter selection, otherwise wgpu will panic.
+-        let instance = gpu_context
+-            .borrow()
+-            .as_ref()
+-            .map(|ctx| ctx.instance.clone())
+-            .unwrap_or_else(|| WgpuContext::instance(Some(Box::new(window.clone()))));
+-
+-        // Safety: The caller guarantees that the window handle is valid for the
+-        // lifetime of this renderer. In practice, the RawWindow struct is created
+-        // from the native window handles and the surface is dropped before the window.
+-        let surface = unsafe {
+-            instance
+-                .create_surface_unsafe(target)
+-                .map_err(|e| anyhow::anyhow!("Failed to create surface: {e}"))?
+-        };
+-
+         let mut ctx_ref = gpu_context.borrow_mut();
+         let surface_configured = ctx_ref.is_none();
+-        let context = match ctx_ref.as_mut() {
++        let (context, surface) = match ctx_ref.as_mut() {
+             Some(context) => {
++                let window_handle = window
++                    .window_handle()
++                    .map_err(|e| anyhow::anyhow!("Failed to get window handle: {e}"))?;
++                let surface = create_surface(&context.instance, window_handle.as_raw())
++                    .context("Failed to create surface")?;
+                 context.check_compatible_with_surface(&surface)?;
+-                context
++                (context, surface)
++            }
++            None => {
++                let (context, surface) = WgpuContext::new(window, &config, compositor_gpu, false)?;
++                (ctx_ref.insert(context), surface)
+             }
+-            None => ctx_ref.insert(WgpuContext::new(
+-                instance,
+-                &surface,
+-                &config,
+-                compositor_gpu,
+-            )?),
+         };
+ 
+         let atlas = Arc::new(WgpuAtlas::from_context(context));
+@@ -526,6 +520,56 @@ impl WgpuRenderer {
+     }
+ }
+ 
++impl PipelineCache {
++    pub(crate) fn new(
++        device: &wgpu::Device,
++        dual_source_blending: bool,
++        uses_texture_instance_data: bool,
++    ) -> Self {
++        let (shader_module, subpixel_shader_module) = WgpuRendererCore::create_shader_modules(
++            device,
++            dual_source_blending,
++            uses_texture_instance_data,
++        );
++        Self {
++            bind_group_layouts: WgpuRendererCore::create_bind_group_layouts(
++                device,
++                uses_texture_instance_data,
++            ),
++            shader_module,
++            subpixel_shader_module,
++            pipelines: Mutex::default(),
++        }
++    }
++
++    /// The pipelines for a target of `surface_format` shown with `alpha_mode`, built the first
++    /// time they are asked for.
++    fn get(
++        &self,
++        device: &wgpu::Device,
++        surface_format: wgpu::TextureFormat,
++        alpha_mode: wgpu::CompositeAlphaMode,
++    ) -> Arc<WgpuPipelines> {
++        let premultiplied_alpha = alpha_mode == wgpu::CompositeAlphaMode::PreMultiplied;
++        let mut built = self.pipelines.lock();
++        if let Some((_, pipelines)) = built.iter().find(|(format, pipelines)| {
++            *format == surface_format && pipelines.premultiplied_alpha == premultiplied_alpha
++        }) {
++            return Arc::clone(pipelines);
++        }
++        let pipelines = Arc::new(WgpuRendererCore::create_pipelines(
++            device,
++            &self.bind_group_layouts,
++            &self.shader_module,
++            self.subpixel_shader_module.as_ref(),
++            surface_format,
++            premultiplied_alpha,
++        ));
++        built.push((surface_format, Arc::clone(&pipelines)));
++        pipelines
++    }
++}
++
+ impl WgpuRendererCore {
+     fn create_bind_group_layouts(
+         device: &wgpu::Device,
+@@ -724,14 +768,11 @@ impl WgpuRendererCore {
+         )
+     }
+ 
+-    fn create_pipelines(
++    fn create_shader_modules(
+         device: &wgpu::Device,
+-        layouts: &WgpuBindGroupLayouts,
+-        surface_format: wgpu::TextureFormat,
+-        alpha_mode: wgpu::CompositeAlphaMode,
+         dual_source_blending: bool,
+         uses_texture_instance_data: bool,
+-    ) -> WgpuPipelines {
++    ) -> (wgpu::ShaderModule, Option<wgpu::ShaderModule>) {
+         // Diagnostic guard: verify the device actually has
+         // DUAL_SOURCE_BLENDING. We have a crash report (ZED-5G1) where a
+         // feature mismatch caused a wgpu-hal abort, but we haven't
+@@ -773,7 +814,17 @@ impl WgpuRendererCore {
+             None
+         };
+ 
+-        let premultiplied_alpha = alpha_mode == wgpu::CompositeAlphaMode::PreMultiplied;
++        (shader_module, subpixel_shader_module)
++    }
++
++    fn create_pipelines(
++        device: &wgpu::Device,
++        layouts: &WgpuBindGroupLayouts,
++        shader_module: &wgpu::ShaderModule,
++        subpixel_shader_module: Option<&wgpu::ShaderModule>,
++        surface_format: wgpu::TextureFormat,
++        premultiplied_alpha: bool,
++    ) -> WgpuPipelines {
+         let blend_mode = if premultiplied_alpha {
+             wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING
+         } else {
+@@ -851,7 +902,7 @@ impl WgpuRendererCore {
+             wgpu::PrimitiveTopology::TriangleStrip,
+             &[Some(color_target.clone())],
+             false,
+-            &shader_module,
++            shader_module,
          );
  
+         let opaque_quads = create_pipeline(
+@@ -868,7 +919,7 @@ impl WgpuRendererCore {
+                 write_mask: wgpu::ColorWrites::ALL,
+             })],
+             true,
+-            &shader_module,
++            shader_module,
+         );
+ 
+         let shadows = create_pipeline(
+@@ -881,7 +932,7 @@ impl WgpuRendererCore {
+             wgpu::PrimitiveTopology::TriangleStrip,
+             &[Some(color_target.clone())],
+             false,
+-            &shader_module,
++            shader_module,
+         );
+ 
+         let path_tiles = create_pipeline(
+@@ -894,7 +945,33 @@ impl WgpuRendererCore {
+             wgpu::PrimitiveTopology::TriangleStrip,
+             &[Some(color_target.clone())],
+             false,
+-            &shader_module,
++            shader_module,
++        );
++
 +        // Nimbra: nothing of the path, and what is there less the path's coverage.
 +        let erase = wgpu::BlendComponent {
 +            src_factor: wgpu::BlendFactor::Zero,
@@ -6994,13 +7532,51 @@ index b25f2f440f395823e004a2353b3f569263e4ec74..7fdba0c95f99a726c137e1d128bebf4f
 +                write_mask: wgpu::ColorWrites::ALL,
 +            })],
 +            false,
-+            &shader_module,
-+        );
-+
++            shader_module,
+         );
+ 
          let underlines = create_pipeline(
-             "underlines",
-             "vs_underline",
-@@ -988,6 +1016,7 @@ impl WgpuRendererCore {
+@@ -907,7 +984,7 @@ impl WgpuRendererCore {
+             wgpu::PrimitiveTopology::TriangleStrip,
+             &[Some(color_target.clone())],
+             false,
+-            &shader_module,
++            shader_module,
+         );
+ 
+         let mono_sprites = create_pipeline(
+@@ -920,10 +997,10 @@ impl WgpuRendererCore {
+             wgpu::PrimitiveTopology::TriangleStrip,
+             &[Some(color_target.clone())],
+             false,
+-            &shader_module,
++            shader_module,
+         );
+ 
+-        let subpixel_sprites = if let Some(subpixel_module) = &subpixel_shader_module {
++        let subpixel_sprites = if let Some(subpixel_module) = subpixel_shader_module {
+             let subpixel_blend = wgpu::BlendState {
+                 color: wgpu::BlendComponent {
+                     src_factor: wgpu::BlendFactor::Src1,
+@@ -967,7 +1044,7 @@ impl WgpuRendererCore {
+             wgpu::PrimitiveTopology::TriangleStrip,
+             &[Some(color_target.clone())],
+             false,
+-            &shader_module,
++            shader_module,
+         );
+ 
+         let surfaces = create_pipeline(
+@@ -980,7 +1057,7 @@ impl WgpuRendererCore {
+             wgpu::PrimitiveTopology::TriangleStrip,
+             &[Some(color_target)],
+             false,
+-            &shader_module,
++            shader_module,
+         );
+ 
+         WgpuPipelines {
+@@ -988,6 +1065,7 @@ impl WgpuRendererCore {
              opaque_quads,
              shadows,
              path_tiles,
@@ -7008,7 +7584,52 @@ index b25f2f440f395823e004a2353b3f569263e4ec74..7fdba0c95f99a726c137e1d128bebf4f
              underlines,
              mono_sprites,
              subpixel_sprites,
-@@ -1507,17 +1536,25 @@ impl WgpuRendererCore {
+@@ -1188,16 +1266,9 @@ impl WgpuRendererCore {
+         let rendering_params = RenderingParameters::new();
+         let uses_texture_instance_data = context.uses_texture_instance_data();
+         let dual_source_blending = context.supports_dual_source_blending();
+-        let bind_group_layouts =
+-            Self::create_bind_group_layouts(&device, uses_texture_instance_data);
+-        let pipelines = Self::create_pipelines(
+-            &device,
+-            &bind_group_layouts,
+-            target_format,
+-            alpha_mode,
+-            dual_source_blending,
+-            uses_texture_instance_data,
+-        );
++        let pipeline_cache = Arc::clone(&context.pipeline_cache);
++        let bind_group_layouts = pipeline_cache.bind_group_layouts.clone();
++        let pipelines = pipeline_cache.get(&device, target_format, alpha_mode);
+         let atlas_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+             label: Some("atlas_sampler"),
+             mag_filter: wgpu::FilterMode::Linear,
+@@ -1282,6 +1353,7 @@ impl WgpuRendererCore {
+                 device,
+                 queue,
+                 pipelines,
++                pipeline_cache,
+                 bind_group_layouts,
+                 atlas_sampler,
+                 atlas_texture_bind_groups: FxHashMap::default(),
+@@ -1319,14 +1391,8 @@ impl WgpuRendererCore {
+         surface_format: wgpu::TextureFormat,
+         alpha_mode: wgpu::CompositeAlphaMode,
+     ) {
+-        self.resources.pipelines = Self::create_pipelines(
+-            &self.resources.device,
+-            &self.resources.bind_group_layouts,
+-            surface_format,
+-            alpha_mode,
+-            self.dual_source_blending,
+-            self.uses_texture_instance_data,
+-        );
++        let cache = &self.resources.pipeline_cache;
++        self.resources.pipelines = cache.get(&self.resources.device, surface_format, alpha_mode);
+     }
+ 
+     fn resources_mut(&mut self) -> &mut WgpuResources {
+@@ -1507,17 +1573,25 @@ impl WgpuRendererCore {
                          &mut pass,
                      ),
                      PrimitiveBatch::Paths(range) => {
@@ -7045,3 +7666,29 @@ index b25f2f440f395823e004a2353b3f569263e4ec74..7fdba0c95f99a726c137e1d128bebf4f
                      }
                      PrimitiveBatch::Underlines(range) => self.draw_instances(
                          &instance_bindings.underlines,
+@@ -2227,14 +2301,8 @@ impl WgpuRenderer {
+             // may need more time to come back (e.g. after suspend/resume).
+             std::thread::sleep(std::time::Duration::from_millis(350));
+ 
+-            let instance = WgpuContext::instance(Some(Box::new(window.clone())));
+-            let surface = create_surface(&instance, window_handle.as_raw())?;
+-            let new_context = WgpuContext::new_rejecting_software(
+-                instance,
+-                &surface,
+-                &config,
+-                self.compositor_gpu,
+-            )?;
++            let (new_context, surface) =
++                WgpuContext::new(window, &config, self.compositor_gpu, true)?;
+             *gpu_context.borrow_mut() = Some(new_context);
+             surface
+         } else {
+@@ -2809,7 +2877,7 @@ fn instance_range(range: Range<usize>) -> Range<u32> {
+ }
+ 
+ #[cfg(not(target_family = "wasm"))]
+-fn create_surface(
++pub(crate) fn create_surface(
+     instance: &wgpu::Instance,
+     raw_window_handle: raw_window_handle::RawWindowHandle,
+ ) -> anyhow::Result<wgpu::Surface<'static>> {
