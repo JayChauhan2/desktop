@@ -75,7 +75,8 @@ functions! {
     nimbra_wpe_set_clipboard_text: fn(*const c_char);
     nimbra_wpe_set_clipboard_rich: fn(*const c_char, *const c_char, *const c_char, *const u8, usize);
     nimbra_wpe_unicode_to_keyval: fn(u32) -> c_uint;
-    nimbra_wpe_view_new: fn(*mut c_void, c_int, c_int, c_double) -> View;
+    nimbra_wpe_draws_without_gpu: fn() -> c_int;
+    nimbra_wpe_view_new: fn(*mut c_void, c_int, c_int, c_double, c_int) -> View;
     nimbra_wpe_view_free: fn(View);
     nimbra_wpe_view_add_script: fn(View, *const c_char);
     nimbra_wpe_view_load_html: fn(View, *const c_char);
@@ -103,4 +104,15 @@ functions! {
 pub fn get() -> Option<&'static Fns> {
     static LINKED: Option<Fns> = FNS;
     LINKED.as_ref()
+}
+
+#[cfg(all(test, nimbra_wpe))]
+mod tests {
+    /// A WPE WebKit that renamed one would draw emails on the GPU again.
+    #[test]
+    fn webkit_has_the_settings_that_keep_emails_off_the_gpu() {
+        let fns = super::get().unwrap();
+        // SAFETY: takes nothing, and needs no display or view.
+        assert_ne!(unsafe { (fns.nimbra_wpe_draws_without_gpu)() }, 0);
+    }
 }

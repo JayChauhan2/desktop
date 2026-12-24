@@ -6,6 +6,10 @@
 
 - **Four more color sets.** Catppuccin, Tokyo Night, Gruvbox and Rosé Pine join Settings › Appearance › Colors, each with a light and a dark version, and Custom can start from any of them. Thanks, [MDrueke](https://github.com/MDrueke).
 
+### Changed
+
+- **Emails take less memory and processor time on Linux.** An open email now uses about 25 to 35 MB less memory, and more than that on a computer without a graphics card. An email with a moving animation no longer keeps the processor busy.
+
 ### Fixed
 
 - **An API key goes only to the service it was saved for.** With Another service in Settings › AI, the saved key was sent to any address typed after it, or set by a restored settings backup. It now stays with its own service, Settings says which one that is, and Nimbra asks again before mail goes to another. Thanks, [corentinclichy](https://github.com/corentinclichy).
