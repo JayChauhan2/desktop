@@ -2,7 +2,7 @@
 //! done through AppKit and WebKit directly. See `super` for what every platform's view
 //! must do.
 
-use super::{document, follow_link, leaves_app, peeked};
+use super::{document, document_with, follow_link, leaves_app, peeked};
 use wry::NewWindowResponse;
 use wry::dpi::{LogicalPosition, LogicalSize};
 use wry::{Rect, WebView, WebViewBuilder, WebViewBuilderExtMacos as _};
@@ -92,6 +92,8 @@ pub struct HtmlView {
     zoom: std::cell::Cell<f32>,
     /// The account of the mail shown, for the `mailto:` links in it.
     account: std::rc::Rc<std::cell::RefCell<Option<String>>>,
+    /// The number of the mail last shown, in its page (`document_with`).
+    mail: std::cell::Cell<u64>,
     /// The view that clips it to a scrolling column (`place`), made the first time.
     clip: std::cell::Cell<Option<usize>>,
     /// Clicks on it are the app's (`set_click_through`).
@@ -186,6 +188,7 @@ impl HtmlView {
             left: std::cell::Cell::new(0.),
             last: std::cell::Cell::new(None),
             account,
+            mail: std::cell::Cell::new(0),
             clip: std::cell::Cell::new(None),
             click_through: std::cell::Cell::new(false),
         })
@@ -251,7 +254,9 @@ impl HtmlView {
     /// Loads a mail of `account` (its id; `None` for a page that is not one).
     pub fn show(&self, body: &str, images: bool, account: Option<&str>) {
         self.account.replace(account.map(str::to_string));
-        self.load(&document(body, images));
+        let mail = self.mail.get() + 1;
+        self.mail.set(mail);
+        self.load(&document_with(body, images, mail, ""));
     }
 
     /// Loads a whole page made by the app as it is, with its own policy: the print
@@ -407,13 +412,14 @@ impl HtmlView {
     /// the page has worked it out.
     pub fn measure(&self, answer: impl Fn(f32, Option<f32>) + Send + 'static) {
         let zoom = self.zoom.get();
-        let _ = self
-            .view
-            .evaluate_script_with_callback(super::MEASURE, move |result| {
+        let _ = self.view.evaluate_script_with_callback(
+            &super::measure(self.mail.get()),
+            move |result| {
                 if let Some((height, found)) = super::measured(&result, zoom) {
                     answer(height, found);
                 }
-            });
+            },
+        );
     }
 
     /// Whether the keyboard is in the email (it was clicked last), for ⌘C.
