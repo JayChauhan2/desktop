@@ -5264,7 +5264,7 @@ impl Nimbra {
         if !self.is_demo() {
             self.counted = None;
             self.relisted.clear();
-            self.refresh_labels(true, cx);
+            self.relist_labels(cx);
             self.refresh(cx);
             // One that was running quietly is what was asked for now.
             self.checks.show();

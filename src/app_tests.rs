@@ -499,6 +499,46 @@ impl mail::Provider for Filing {
     }
 }
 
+/// `Fake` as an IMAP account's engine answers just after another client made the folder
+/// Receipts: `labels` with the list it read before, `fresh_labels` with the server's.
+/// Everything else is the fake's.
+struct FolderMadeElsewhere(Arc<Fake>);
+
+impl mail::Provider for FolderMadeElsewhere {
+    fake_provider!();
+
+    fn fresh_labels(&self) -> anyhow::Result<Vec<mail::Label>> {
+        let mut listed = self.0.labels()?;
+        let made = mail::Label {
+            id: "receipts".into(),
+            name: "Receipts".into(),
+            ..listed[0].clone()
+        };
+        listed.push(made);
+        Ok(listed)
+    }
+    fn save_draft(
+        &self,
+        id: Option<&str>,
+        outgoing: &mail::Outgoing,
+    ) -> anyhow::Result<mail::SavedDraft> {
+        self.0.save_draft(id, outgoing)
+    }
+    fn send_draft(&self, id: &str, outgoing: &mail::Outgoing) -> anyhow::Result<()> {
+        self.0.send_draft(id, outgoing)
+    }
+    fn keep_as_draft(
+        &self,
+        id: Option<&str>,
+        outgoing: &mail::Outgoing,
+    ) -> anyhow::Result<mail::SavedDraft> {
+        self.0.keep_as_draft(id, outgoing)
+    }
+    fn send_message(&self, outgoing: &mail::Outgoing) -> anyhow::Result<()> {
+        self.0.send_message(outgoing)
+    }
+}
+
 #[test]
 fn the_app_opens_on_the_sample_mail() {
     let mut app = gpui::TestAppContext::single();
@@ -850,6 +890,24 @@ fn an_invitation_that_could_not_be_read_is_read_again_on_reload() {
     nimbra.update(cx, |nimbra, cx| nimbra.reload(cx));
     cx.run_until_parked();
     assert_eq!(read(cx), Some(true), "Reload reads it again");
+}
+
+#[test]
+fn a_reload_asks_the_server_for_its_folders_and_a_launch_takes_those_just_listed() {
+    let fake = Fake::new("me@example.com");
+    mail::Client::create_label(&*fake, "Projects").expect("a folder");
+    let server = Arc::new(FolderMadeElsewhere(fake.clone()));
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _ids, nimbra, cx) =
+        launched_after(&mut app, &[fake], |ids| sign_in_anew(&ids[0], server));
+    let folders = |cx: &mut gpui::VisualTestContext| -> Vec<String> {
+        nimbra.read_with(cx, |n, _| n.labels.iter().map(|l| l.name.clone()).collect())
+    };
+    wait(cx, Duration::from_secs(1));
+    assert_eq!(folders(cx), ["Projects"], "not asked for twice at launch");
+    nimbra.update(cx, |n, cx| n.reload(cx));
+    cx.run_until_parked();
+    assert_eq!(folders(cx), ["Projects", "Receipts"]);
 }
 
 #[test]

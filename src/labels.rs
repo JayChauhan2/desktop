@@ -102,6 +102,22 @@ impl Nimbra {
     /// (`now` asks whatever). The list is kept over a relaunch, so without this a label
     /// made or renamed in Gmail itself, or on another device, never showed up here.
     pub(super) fn refresh_labels(&mut self, now: bool, cx: &mut Context<Self>) {
+        self.list_labels(now, |client| client.labels(), cx);
+    }
+
+    /// The same now, as the server has them (`fresh_labels`): for a reload. The list the
+    /// engine read seconds ago, which does at launch, would miss a folder made, renamed or
+    /// deleted elsewhere since.
+    pub(super) fn relist_labels(&mut self, cx: &mut Context<Self>) {
+        self.list_labels(true, |client| client.fresh_labels(), cx);
+    }
+
+    fn list_labels(
+        &mut self,
+        now: bool,
+        list: fn(&mail::Client) -> anyhow::Result<Vec<mail::Label>>,
+        cx: &mut Context<Self>,
+    ) {
         const EVERY: Duration = Duration::from_secs(300);
         // The addresses Gmail sends from change in Gmail too: asked for along with labels.
         self.refresh_send_as(cx);
@@ -121,7 +137,7 @@ impl Nimbra {
         cx.spawn(async move |this, cx| {
             let listed = cx
                 .background_executor()
-                .spawn(async move { client.labels() })
+                .spawn(async move { list(&*client) })
                 .await;
             this.update(cx, |this, cx| {
                 // Asked again next time, unless something newer has asked since (a later
