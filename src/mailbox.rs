@@ -1595,7 +1595,19 @@ impl Nimbra {
             pages.extend(next.map(|next| (id, next)));
         }
         self.set_all_pages(view, pages);
+        // Not a listing, as in `arrived`: a thread asked for opens if it is there now, else
+        // it stays asked for.
+        let pending = self.pending.clone();
+        let notice = self.notice.clone();
+        let wanted = self.open_when_listed.take();
         self.insert_late_rows(late, &HashSet::new(), cx);
+        self.pending = pending;
+        self.notice = notice;
+        if let Some(wanted) = wanted
+            && !self.open_listed(&wanted.account, &wanted.id, cx)
+        {
+            self.open_when_listed = Some(wanted);
+        }
     }
 
     /// Whether some of `account`'s mail is listed on screen, in a combined row too.

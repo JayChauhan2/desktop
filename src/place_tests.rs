@@ -215,11 +215,49 @@ fn offline_an_account_that_opens_late_brings_its_kept_mail_to_all_inboxes() {
         fake.offline
             .store(true, std::sync::atomic::Ordering::SeqCst);
     }
-    nimbra.update(cx, |nimbra, cx| nimbra.connect_others(cx));
+    // A click asked for a conversation that no kept mail has.
+    let wanted = mailbox::Wanted {
+        account: ids[1].clone(),
+        id: "new".into(),
+        listings: 1,
+    };
+    nimbra.update(cx, |nimbra, cx| {
+        nimbra.open_when_listed = Some(wanted.clone());
+        nimbra.connect_others(cx);
+    });
     cx.run_until_parked();
     let listed = rows(&nimbra, cx);
     assert!(listed.contains(&"w0".to_string()));
     assert!(listed.contains(&"h0".to_string()));
+    // No server has listed anything: it is still asked for.
+    let still = nimbra.read_with(cx, |nimbra, _| nimbra.open_when_listed.clone());
+    assert_eq!(still, Some(wanted));
+}
+
+#[test]
+fn a_click_that_opens_nimbra_opens_mail_that_came_while_it_was_closed() {
+    let servers = [
+        inbox_of("me@work.example", "w", 3),
+        inbox_of("me@home.example", "h", 3),
+        inbox_of("me@club.example", "c", 3),
+    ];
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, ..) = launched_with(&mut app, &servers);
+    // No kept mail has it, only the checks of its account.
+    arrives(&servers[2], "new");
+    let (nimbra, cx) = app.add_window_view(|_, cx| {
+        let mut nimbra = Nimbra::new(cx);
+        nimbra.open_thread(format!("acct:{}:new", ids[2]), cx);
+        nimbra
+    });
+    for _ in 0..10 {
+        cx.executor().advance_clock(Duration::from_secs(1));
+        cx.run_until_parked();
+    }
+    nimbra.read_with(cx, |nimbra, _| {
+        assert!(nimbra.opened.is_some());
+        assert_eq!(nimbra.mails[nimbra.selected].id.as_deref(), Some("new"));
+    });
 }
 
 #[test]
