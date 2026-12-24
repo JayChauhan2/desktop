@@ -76,7 +76,7 @@
 
 ## Témák
 
-Hat színkészlet, mindegyik világos és sötét változatban, és a lista úgy elrendezve, ahogy Ön szeretné: az olvasóablak mellett vagy az ablak teljes szélességében, háromféle sűrűséggel. Mindez a Beállítások › Megjelenés alatt található. [Próbálja ki mindet a nimbra.me/themes oldalon](https://nimbra.me/themes).
+Tíz színkészlet, mindegyik világos és sötét változatban, és a lista úgy elrendezve, ahogy Ön szeretné: az olvasóablak mellett vagy az ablak teljes szélességében, háromféle sűrűséggel. Mindez a Beállítások › Megjelenés alatt található. [Próbálja ki mindet a nimbra.me/themes oldalon](https://nimbra.me/themes).
 
 ### Elrendezések
 

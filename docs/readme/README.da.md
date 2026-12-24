@@ -76,7 +76,7 @@
 
 ## Temaer
 
-Seks farvesæt, hver i lys og mørk, og listen sat op, som du vil: ved siden af læseruden eller hen over hele vinduet, i tre tætheder. Det hele findes under Indstillinger › Udseende. [Prøv dem alle på nimbra.me/themes](https://nimbra.me/themes).
+Ti farvesæt, hver i lys og mørk, og listen sat op, som du vil: ved siden af læseruden eller hen over hele vinduet, i tre tætheder. Det hele findes under Indstillinger › Udseende. [Prøv dem alle på nimbra.me/themes](https://nimbra.me/themes).
 
 ### Layouts
 

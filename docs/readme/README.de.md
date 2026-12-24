@@ -75,7 +75,7 @@
 
 ## Themes
 
-Sechs Farbsets, jedes hell und dunkel, und die Liste so angeordnet, wie du willst: neben dem Lesebereich oder über das ganze Fenster, in drei Dichten. Alles unter Einstellungen › Darstellung. [Probier sie alle auf nimbra.me/themes aus](https://nimbra.me/themes).
+Zehn Farbsets, jedes hell und dunkel, und die Liste so angeordnet, wie du willst: neben dem Lesebereich oder über das ganze Fenster, in drei Dichten. Alles unter Einstellungen › Darstellung. [Probier sie alle auf nimbra.me/themes aus](https://nimbra.me/themes).
 
 ### Layouts
 

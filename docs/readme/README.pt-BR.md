@@ -75,7 +75,7 @@
 
 ## Temas
 
-Seis conjuntos de cores, cada um em claro e escuro, e a lista organizada do seu jeito: ao lado do painel de leitura ou ocupando a janela toda, em três densidades. Tudo em Ajustes › Aparência. [Experimente todos em nimbra.me/themes](https://nimbra.me/themes).
+Dez conjuntos de cores, cada um em claro e escuro, e a lista organizada do seu jeito: ao lado do painel de leitura ou ocupando a janela toda, em três densidades. Tudo em Ajustes › Aparência. [Experimente todos em nimbra.me/themes](https://nimbra.me/themes).
 
 ### Layouts
 

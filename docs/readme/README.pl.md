@@ -76,7 +76,7 @@
 
 ## Motywy
 
-Sześć zestawów kolorów, każdy w wersji jasnej i ciemnej, oraz lista ułożona po twojemu: obok panelu odczytu albo na całą szerokość okna, w trzech gęstościach. Wszystko znajdziesz w Ustawienia › Wygląd. [Wypróbuj je wszystkie na nimbra.me/themes](https://nimbra.me/themes).
+Dziesięć zestawów kolorów, każdy w wersji jasnej i ciemnej, oraz lista ułożona po twojemu: obok panelu odczytu albo na całą szerokość okna, w trzech gęstościach. Wszystko znajdziesz w Ustawienia › Wygląd. [Wypróbuj je wszystkie na nimbra.me/themes](https://nimbra.me/themes).
 
 ### Układy
 

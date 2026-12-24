@@ -76,7 +76,7 @@
 
 ## Teman
 
-Sex färguppsättningar, var och en i ljust och mörkt, och listan upplagd som du vill: bredvid läsrutan eller över hela fönstret, i tre tätheter. Allt finns under Inställningar › Utseende. [Prova alla på nimbra.me/themes](https://nimbra.me/themes).
+Tio färguppsättningar, var och en i ljust och mörkt, och listan upplagd som du vill: bredvid läsrutan eller över hela fönstret, i tre tätheter. Allt finns under Inställningar › Utseende. [Prova alla på nimbra.me/themes](https://nimbra.me/themes).
 
 ### Layouter
 

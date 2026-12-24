@@ -76,7 +76,7 @@
 
 ## Teemat
 
-Kuusi värisarjaa, kukin vaaleana ja tummana, ja luettelo asetettuna haluamallasi tavalla: lukuruudun viereen tai koko ikkunan levyiseksi, kolmella tiheydellä. Kaikki kohdassa Asetukset › Ulkoasu. [Kokeile niitä kaikkia osoitteessa nimbra.me/themes](https://nimbra.me/themes).
+Kymmenen värisarjaa, kukin vaaleana ja tummana, ja luettelo asetettuna haluamallasi tavalla: lukuruudun viereen tai koko ikkunan levyiseksi, kolmella tiheydellä. Kaikki kohdassa Asetukset › Ulkoasu. [Kokeile niitä kaikkia osoitteessa nimbra.me/themes](https://nimbra.me/themes).
 
 ### Asettelut
 

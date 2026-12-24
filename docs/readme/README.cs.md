@@ -76,7 +76,7 @@
 
 ## Motivy
 
-Šest barevných sad, každá ve světlé i tmavé verzi, a seznam rozložený podle tebe: vedle panelu čtení nebo přes celé okno, ve třech hustotách. Vše najdeš v Nastavení › Vzhled. [Vyzkoušej je všechny na nimbra.me/themes](https://nimbra.me/themes).
+Deset barevných sad, každá ve světlé i tmavé verzi, a seznam rozložený podle tebe: vedle panelu čtení nebo přes celé okno, ve třech hustotách. Vše najdeš v Nastavení › Vzhled. [Vyzkoušej je všechny na nimbra.me/themes](https://nimbra.me/themes).
 
 ### Rozvržení
 

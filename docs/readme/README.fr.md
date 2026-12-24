@@ -75,7 +75,7 @@
 
 ## Thèmes
 
-Six jeux de couleurs, chacun en clair et en sombre, et la liste disposée à votre façon : à côté du volet de lecture ou sur toute la largeur de la fenêtre, en trois densités. Le tout dans Réglages › Apparence. [Essayez-les tous sur nimbra.me/themes](https://nimbra.me/themes).
+Dix jeux de couleurs, chacun en clair et en sombre, et la liste disposée à votre façon : à côté du volet de lecture ou sur toute la largeur de la fenêtre, en trois densités. Le tout dans Réglages › Apparence. [Essayez-les tous sur nimbra.me/themes](https://nimbra.me/themes).
 
 ### Dispositions
 

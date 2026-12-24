@@ -76,7 +76,7 @@
 
 ## Temalar
 
-Her biri açık ve koyu altı renk takımı ve istediğiniz gibi yerleşen bir liste: okuma bölmesinin yanında ya da pencere boyunca, üç farklı yoğunlukta. Hepsi Ayarlar › Görünüm bölümünde. [Tümünü nimbra.me/themes adresinde deneyin](https://nimbra.me/themes).
+Her biri açık ve koyu on renk takımı ve istediğiniz gibi yerleşen bir liste: okuma bölmesinin yanında ya da pencere boyunca, üç farklı yoğunlukta. Hepsi Ayarlar › Görünüm bölümünde. [Tümünü nimbra.me/themes adresinde deneyin](https://nimbra.me/themes).
 
 ### Yerleşimler
 

@@ -76,7 +76,7 @@
 
 ## Temas
 
-Seis conjuntos de cores, cada um em claro e escuro, e a lista disposta à sua maneira: ao lado do painel de leitura ou a toda a largura da janela, em três densidades. Tudo em Definições › Aspeto. [Experimente-os todos em nimbra.me/themes](https://nimbra.me/themes).
+Dez conjuntos de cores, cada um em claro e escuro, e a lista disposta à sua maneira: ao lado do painel de leitura ou a toda a largura da janela, em três densidades. Tudo em Definições › Aspeto. [Experimente-os todos em nimbra.me/themes](https://nimbra.me/themes).
 
 ### Disposições
 

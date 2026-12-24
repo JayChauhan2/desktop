@@ -76,7 +76,7 @@
 
 ## Teme
 
-Șase seturi de culori, fiecare în variantă luminoasă și întunecată, și lista așezată cum vă place: lângă panoul de citire sau pe toată lățimea ferestrei, în trei densități. Totul în Setări › Aspect. [Încercați-le pe toate pe nimbra.me/themes](https://nimbra.me/themes).
+Zece seturi de culori, fiecare în variantă luminoasă și întunecată, și lista așezată cum vă place: lângă panoul de citire sau pe toată lățimea ferestrei, în trei densități. Totul în Setări › Aspect. [Încercați-le pe toate pe nimbra.me/themes](https://nimbra.me/themes).
 
 ### Aranjamente
 

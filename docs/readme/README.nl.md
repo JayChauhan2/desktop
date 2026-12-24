@@ -76,7 +76,7 @@
 
 ## Thema's
 
-Zes kleursets, elk in licht en donker, en de lijst ingedeeld zoals jij wilt: naast het leesvenster of over het hele venster, in drie dichtheden. Alles in Instellingen › Uiterlijk. [Probeer ze allemaal op nimbra.me/themes](https://nimbra.me/themes).
+Tien kleursets, elk in licht en donker, en de lijst ingedeeld zoals jij wilt: naast het leesvenster of over het hele venster, in drie dichtheden. Alles in Instellingen › Uiterlijk. [Probeer ze allemaal op nimbra.me/themes](https://nimbra.me/themes).
 
 ### Indelingen
 

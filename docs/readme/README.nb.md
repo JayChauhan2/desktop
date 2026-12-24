@@ -76,7 +76,7 @@
 
 ## Temaer
 
-Seks fargesett, hvert i lyst og mørkt, og listen lagt ut slik du vil: ved siden av leseruten eller over hele vinduet, i tre tettheter. Alt i Innstillinger › Utseende. [Prøv alle på nimbra.me/themes](https://nimbra.me/themes).
+Ti fargesett, hvert i lyst og mørkt, og listen lagt ut slik du vil: ved siden av leseruten eller over hele vinduet, i tre tettheter. Alt i Innstillinger › Utseende. [Prøv alle på nimbra.me/themes](https://nimbra.me/themes).
 
 ### Oppsett
 

@@ -76,7 +76,7 @@
 
 ## Temat
 
-Gjashtë grupe ngjyrash, secili në version të çelët dhe të errët, dhe lista e vendosur si ju pëlqen: pranë panelit të leximit ose përgjatë gjithë dritares, në tri dendësi. Të gjitha te Preferencat › Pamja. [Provojini të gjitha te nimbra.me/themes](https://nimbra.me/themes).
+Dhjetë grupe ngjyrash, secili në version të çelët dhe të errët, dhe lista e vendosur si ju pëlqen: pranë panelit të leximit ose përgjatë gjithë dritares, në tri dendësi. Të gjitha te Preferencat › Pamja. [Provojini të gjitha te nimbra.me/themes](https://nimbra.me/themes).
 
 ### Paraqitjet
 

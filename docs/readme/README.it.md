@@ -76,7 +76,7 @@
 
 ## Temi
 
-Sei set di colori, ognuno chiaro e scuro, e l’elenco disposto come preferisci: accanto al riquadro di lettura o su tutta la finestra, in tre densità. Tutto in Impostazioni › Aspetto. [Provali tutti su nimbra.me/themes](https://nimbra.me/themes).
+Dieci set di colori, ognuno chiaro e scuro, e l’elenco disposto come preferisci: accanto al riquadro di lettura o su tutta la finestra, in tre densità. Tutto in Impostazioni › Aspetto. [Provali tutti su nimbra.me/themes](https://nimbra.me/themes).
 
 ### Layout
 

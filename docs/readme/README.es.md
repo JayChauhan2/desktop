@@ -75,7 +75,7 @@
 
 ## Temas
 
-Seis juegos de colores, cada uno en claro y oscuro, y la lista colocada a tu manera: junto al panel de lectura o a lo ancho de la ventana, en tres densidades. Todo en Ajustes › Apariencia. [Pruébalos todos en nimbra.me/themes](https://nimbra.me/themes).
+Diez juegos de colores, cada uno en claro y oscuro, y la lista colocada a tu manera: junto al panel de lectura o a lo ancho de la ventana, en tres densidades. Todo en Ajustes › Apariencia. [Pruébalos todos en nimbra.me/themes](https://nimbra.me/themes).
 
 ### Diseños
 
