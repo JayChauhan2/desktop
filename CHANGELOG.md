@@ -6,6 +6,10 @@
 
 - **Four more color sets.** Catppuccin, Tokyo Night, Gruvbox and Rosé Pine join Settings › Appearance › Colors, each with a light and a dark version, and Custom can start from any of them. Thanks, [MDrueke](https://github.com/MDrueke).
 
+### Changed
+
+- **Emails take less memory and processor time on Linux.** An open email now uses about 25 to 35 MB less memory, and more than that on a computer without a graphics card. An email with a moving animation no longer keeps the processor busy.
+
 ### Fixed
 
 - **An API key goes only to the service it was saved for.** With Another service in Settings › AI, the saved key was sent to any address typed after it, or set by a restored settings backup. It now stays with its own service, Settings says which one that is, and Nimbra asks again before mail goes to another. Thanks, [corentinclichy](https://github.com/corentinclichy).
@@ -14,6 +18,7 @@
 - **A draft can't stop the message editor.** Some HTML quoted in a draft kept the editor from working, or opened the draft empty. Thanks, [corentinclichy](https://github.com/corentinclichy).
 - **Undo of a move puts the email back in the inbox only.** It could stay in the folder as well, on servers without an Archive folder, or go back to a folder it had been in before. Thanks, [kurrat](https://github.com/kurrat).
 - **An assistant's edit keeps the quoted email as it was.** When an assistant changed a reply or forward it had drafted, the quoted email lost its links, formatting and pictures. Thanks, [huwan](https://github.com/huwan).
+- **All inboxes opens with every account's mail.** With several accounts, Nimbra opened All inboxes with one account's emails, and the others came in only after their servers had answered, or not at all offline. The emails saved on your computer now show straight away for every account, and offline you can scroll on through them.
 - **An email's text no longer waits for a slow picture.** On Linux, an email with a picture that was slow to arrive stayed blank for a moment although its text was ready. The text now shows as soon as it is laid out, and the pictures follow.
 
 ## [0.1.85] - 2026-12-24
