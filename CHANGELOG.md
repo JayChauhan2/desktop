@@ -37,7 +37,7 @@
 - **A slow mail server no longer says you're offline.** When a server takes too long to answer, Nimbra now says so and names it, and a draft that was not saved gives its reason in your language. Thanks, [kwinchester531](https://github.com/kwinchester531).
 - **An email the server won't move stays in the list.** When the server refused to archive, delete or mark a conversation as spam, it left the inbox for a few minutes though it had never moved, and the error was gone before you could read it. The conversation now stays, and so does the error until you close it. Thanks, [kurrat](https://github.com/kurrat).
 - **Nimbra says why a file window won't open.** When the system's Open or Save window failed to appear, clicking Attach, or a button in Settings that opens one, did nothing. Nimbra now shows the reason. Thanks, [kua8](https://github.com/kua8).
-- **A window you just opened shows its latest change on X11.** On Linux with X11 or XWayland, a new window could lose the second picture it drew. Settings, for one, could leave out whether Nimbra is your default mail app until something else in the window changed.
+- **A window you just opened shows its latest change on X11.** On Linux with X11 or XWayland, a new window could stay one step behind until something else in it changed. In Settings, for example, the row that says whether Nimbra is your default mail app could be empty.
 
 ## [0.1.85] - 2026-12-24
 
