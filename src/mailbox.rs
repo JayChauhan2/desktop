@@ -476,7 +476,7 @@ impl Nimbra {
             );
             // Discarded drafts, until a listing no longer has them.
             self.leave_out_hidden_drafts(view, &shown, mails);
-            self.leave_out_gone(view, mails);
+            self.leave_out_gone(mails);
         }
         if let Some(mails) = &known {
             self.cache.insert(view, mails.clone());
@@ -1503,14 +1503,22 @@ impl Nimbra {
 
     /// Another account's store opened (at launch, or once it signed in): every account's
     /// mailbox on screen that it takes part in lists again, now with its mail. Listed before
-    /// it was open, that mailbox went without it.
+    /// it was open, that mailbox went without it. So did the account shown's own Snoozed and
+    /// Reminders, which have its snoozes: they are checked again too.
     pub(super) fn other_store_opened(&mut self, account: &str, cx: &mut Context<Self>) {
+        let own = [View::Snoozed, View::Reminders];
+        for view in own {
+            self.checked.remove(&self.record_for(view));
+        }
         // The list to show is still being read from disk: its mail goes in after that.
         if let Some(opening) = &mut self.opening {
             opening.late.push(account.to_string());
             return;
         }
         let view = self.mailbox;
+        if own.contains(&view) && self.status == Status::Ready {
+            self.refresh(cx);
+        }
         if !view.is_every() || view.base() == View::Search || self.status == Status::SignedOut {
             return;
         }
@@ -1611,9 +1619,10 @@ impl Nimbra {
         }
     }
 
-    /// Takes the rows of an account signed out or turned off out of the list on screen of
-    /// every account's `mailbox`, and those cleared from it, so Undo brings none back. Its
-    /// conversation open, the reader waits for another to be picked.
+    /// Takes the rows of an account signed out or turned off, not the one shown, out of the
+    /// list on screen, and those cleared from it, so Undo brings none back. A combined row
+    /// stays, as the other accounts' copies. Its conversation open, the reader waits for
+    /// another to be picked.
     pub(super) fn unlist(&mut self, account: &str, cx: &mut Context<Self>) {
         let theirs = |this: &Self, row: usize| {
             let mail = this.mails.get(row);
@@ -1623,22 +1632,22 @@ impl Nimbra {
             let mut copies = mail.duplicates.iter();
             copies.any(|copy| copy.account.as_deref() == Some(account))
         };
-        if !self.mailbox.is_every()
-            || !(0..self.mails.len()).any(|row| theirs(self, row) || copied(&self.mails[row]))
-        {
+        if !(0..self.mails.len()).any(|row| theirs(self, row) || copied(&self.mails[row])) {
             return;
         }
         for position in (0..self.history.len()).rev() {
             let row = self.history[position];
             if theirs(self, row) {
-                self.forget_cleared(position, cx);
+                if !self.hand_over(row, account) {
+                    self.forget_cleared(position, cx);
+                }
             } else {
                 self.mails[row]
                     .duplicates
                     .retain(|copy| copy.account.as_deref() != Some(account));
             }
         }
-        if theirs(self, self.selected) {
+        if theirs(self, self.selected) && self.mails[self.selected].duplicates.is_empty() {
             self.reader_idle = true;
             self.show_list(true, cx);
         }
@@ -1649,16 +1658,38 @@ impl Nimbra {
         }
     }
 
-    /// Takes out of every account's `view` the rows of accounts signed out or turned off
-    /// since they were asked for or kept: a late answer brings none back.
-    pub(super) fn leave_out_gone(&self, view: View, mails: &mut Vec<Mail>) {
-        if view.is_every() {
-            mails.retain(|mail| self.is_on(self.account_of(mail)));
+    /// A combined row cleared as `account`'s copy becomes the next account's copy cleared
+    /// with it, so Undo brings that one back. False when no other was.
+    fn hand_over(&mut self, row: usize, account: &str) -> bool {
+        let Some(key) = self.undo_key(row) else {
+            return false;
+        };
+        let mut copies = self.removed_duplicates.remove(&key).unwrap_or_default();
+        copies.retain(|copy| copy.account != account);
+        for copy in &mut copies {
+            copy.mail.account = Some(copy.account.clone());
         }
+        if copies.is_empty() {
+            return false;
+        }
+        let next = copies.remove(0);
+        self.mails[row] = next.mail;
+        self.mails[row].duplicates = copies.iter().map(|copy| copy.mail.clone()).collect();
+        if let Some(key) = self.undo_key(row) {
+            self.removed_by.insert(key.clone(), next.change);
+            self.removed_duplicates.insert(key, copies);
+        }
+        true
+    }
+
+    /// Takes out the rows of other accounts signed out or turned off since they were asked
+    /// for or kept (an account's own Snoozed lists every account's): nothing brings one back.
+    pub(super) fn leave_out_gone(&self, mails: &mut Vec<Mail>) {
+        mails.retain(|mail| mail.account.as_deref().is_none_or(|of| self.is_on(of)));
     }
 
     /// Whether `account` is here and turned on.
-    fn is_on(&self, account: &str) -> bool {
+    pub(super) fn is_on(&self, account: &str) -> bool {
         self.settings.on_accounts().any(|on| on.id == account)
     }
 

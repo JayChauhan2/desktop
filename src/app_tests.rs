@@ -1893,6 +1893,85 @@ fn all_inboxes_left_before_an_account_goes_comes_back_without_it() {
     assert_eq!(sorted_rows(&nimbra, cx), ["c1", "w1"]);
 }
 
+#[test]
+fn an_account_that_goes_leaves_another_accounts_snoozed() {
+    use nimbra_core::snooze::{LIST, Snooze};
+    // Signed out, then turned off.
+    for off in [false, true] {
+        let mut app = gpui::TestAppContext::single();
+        let (_one, ids, nimbra, cx) = three_in_all_inboxes(&mut app);
+        // One of the second account's, snoozed there, and one of the third's.
+        let until = chrono::Utc::now().timestamp_millis() + 86_400_000;
+        for (id, thread) in [(&ids[1], "h9"), (&ids[2], "c9")] {
+            let store = nimbra.read_with(cx, |n, _| n.store_of(id));
+            let row = nimbra_core::listing::Row::from_summary(Fake::thread(thread, &[], 1_000));
+            let snoozed = vec![Snooze::new(&row, until, false)];
+            store
+                .expect("its store")
+                .save(LIST, &snoozed)
+                .expect("snoozed");
+            nimbra.update(cx, |n, cx| n.reread_snoozed_of(id.clone(), cx));
+        }
+        cx.run_until_parked();
+        // The first account's own Snoozed lists every account's.
+        nimbra.update(cx, |n, cx| n.select_mailbox(View::Snoozed, cx));
+        cx.run_until_parked();
+        assert_eq!(sorted_rows(&nimbra, cx), ["c9", "h9"]);
+        nimbra.update(cx, |n, cx| {
+            if off {
+                n.turn_account_off(ids[1].clone(), cx);
+            } else {
+                n.remove_account(ids[1].clone(), cx);
+            }
+        });
+        assert_eq!(sorted_rows(&nimbra, cx), ["c9"], "off: {off}");
+        // Nor does it come back with a check, or from what was kept.
+        for view in [View::Snoozed, View::Inbox, View::Snoozed] {
+            nimbra.update(cx, |n, cx| n.select_mailbox(view, cx));
+            cx.run_until_parked();
+        }
+        assert_eq!(sorted_rows(&nimbra, cx), ["c9"], "off: {off}");
+        if off {
+            nimbra.update(cx, |n, cx| n.turn_account_on(ids[1].clone(), cx));
+            cx.run_until_parked();
+            assert_eq!(sorted_rows(&nimbra, cx), ["c9", "h9"], "on again");
+        }
+    }
+}
+
+#[test]
+fn an_account_signed_out_leaves_what_another_store_keeps() {
+    use nimbra_core::listing::{Row, record};
+    use nimbra_core::snooze::{LIST, Snooze};
+    let store = crate::store::Store::temp();
+    let row = |id: &str, account: Option<&str>| {
+        let mut row = Row::from_summary(Fake::thread(id, &[], 1_000));
+        row.account = account.map(Into::into);
+        row
+    };
+    let rows = [
+        row("own", None),
+        row("h9", Some("gone")),
+        row("c9", Some("left")),
+    ];
+    store.save(&record(View::Snoozed, None), &rows).unwrap();
+    let snoozes = rows.map(|row| Snooze::new(&row, 1, false));
+    store.save(LIST, &snoozes).unwrap();
+    accounts::forget_mail_in(&store, "gone");
+    let listed: Vec<Row> = store.load(&record(View::Snoozed, None)).unwrap();
+    let listed: Vec<_> = listed.iter().filter_map(|row| row.id.as_deref()).collect();
+    assert_eq!(listed, ["own", "c9"]);
+    let kept: Vec<Snooze> = store.load(LIST).unwrap();
+    let kept: Vec<_> = kept.iter().map(|s| s.thread_id.as_str()).collect();
+    assert_eq!(kept, ["own", "c9"]);
+    // Never listed, it still has no record: it loads when it is first opened.
+    assert!(
+        store
+            .load::<Vec<Row>>(&record(View::Reminders, None))
+            .is_none()
+    );
+}
+
 /// The accounts saved as turned off, by id.
 fn saved_off() -> Vec<String> {
     crate::settings::flush();
@@ -6279,6 +6358,74 @@ fn every_way_to_star_a_combined_row_reaches_both_servers(app: &mut gpui::TestApp
     nimbra.update(cx, |n, cx| n.star_row(0, cx));
     cx.run_until_parked();
     both(false);
+}
+
+/// The same email in the second and the third account, one row in All inboxes, open: the
+/// second's copy, the shown account's mail under it.
+fn combined_under_another_account(
+    app: &mut gpui::TestAppContext,
+) -> (
+    OneApp,
+    Vec<String>,
+    [Arc<Fake>; 3],
+    Entity<Nimbra>,
+    &mut gpui::VisualTestContext,
+) {
+    let now = chrono::Utc::now().timestamp_millis();
+    let servers = ["me@work.example", "me@home.example", "me@club.example"].map(Fake::new);
+    let same = |id| dedup_summary(id, &["INBOX"], now, "Body", "<same@example.com>");
+    servers[0].add(Fake::thread("w1", &["INBOX"], now - 60_000));
+    servers[1].add(same("h1"));
+    servers[2].add(same("c1"));
+    let (one, ids, nimbra, cx) = launched_dedup(app, &servers);
+    combine_in_all_inboxes(&nimbra, cx);
+    open_the_top(cx);
+    nimbra.read_with(cx, |n, _| {
+        let open = &n.mails[n.selected];
+        assert_eq!(open.id.as_deref(), Some("h1"));
+        assert_eq!(open.duplicates.len(), 1);
+    });
+    (one, ids, servers, nimbra, cx)
+}
+
+#[test]
+fn undo_brings_back_the_copy_left_of_a_combined_row() {
+    // Signed out, then turned off.
+    for off in [false, true] {
+        let mut app = gpui::TestAppContext::single();
+        let (_one, ids, servers, nimbra, cx) = combined_under_another_account(&mut app);
+        let in_inboxes =
+            || [("h1", 1), ("c1", 2)].map(|(id, server)| has_label(&servers[server], id, "INBOX"));
+        cx.simulate_keystrokes("e");
+        cx.run_until_parked();
+        assert_eq!(in_inboxes(), [false, false]);
+        nimbra.update(cx, |n, cx| {
+            if off {
+                n.turn_account_off(ids[1].clone(), cx);
+            } else {
+                n.remove_account(ids[1].clone(), cx);
+            }
+        });
+        cx.run_until_parked();
+        assert_eq!(sorted_rows(&nimbra, cx), ["w1"], "off: {off}");
+        nimbra.update(cx, |n, cx| n.undo(cx));
+        cx.run_until_parked();
+        assert_eq!(in_inboxes(), [false, true], "off: {off}");
+        assert_eq!(sorted_rows(&nimbra, cx), ["c1", "w1"], "off: {off}");
+    }
+}
+
+#[test]
+fn an_open_combined_row_stays_open_as_the_copy_left() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, _servers, nimbra, cx) = combined_under_another_account(&mut app);
+    nimbra.update(cx, |n, cx| n.remove_account(ids[1].clone(), cx));
+    cx.run_until_parked();
+    nimbra.read_with(cx, |n, _| {
+        assert_eq!(n.mails[n.selected].id.as_deref(), Some("c1"));
+        assert!(n.mails[n.selected].duplicates.is_empty());
+        assert!(!n.reader_waits());
+    });
 }
 
 /// A star that did not go out for one account comes off that copy alone, and the row shows
