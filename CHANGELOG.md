@@ -6,6 +6,10 @@
 
 - **Four more color sets.** Catppuccin, Tokyo Night, Gruvbox and Rosé Pine join Settings › Appearance › Colors, each with a light and a dark version, and Custom can start from any of them. Thanks, [MDrueke](https://github.com/MDrueke).
 
+### Changed
+
+- **Nimbra uses a little less memory on Linux.** It set aside graphics memory it never used and, where it draws with OpenGL, as in many virtual machines, kept parts it needed only while starting. Both are now freed: some 6 to 8 MB in all.
+
 ### Fixed
 
 - **An API key goes only to the service it was saved for.** With Another service in Settings › AI, the saved key was sent to any address typed after it, or set by a restored settings backup. It now stays with its own service, Settings says which one that is, and Nimbra asks again before mail goes to another. Thanks, [corentinclichy](https://github.com/corentinclichy).

@@ -1,8 +1,9 @@
-Nimbra's patch to GPUI, and to accesskit_unix (the AT-SPI adapter GPUI's Linux windows use).
+Nimbra's patch to GPUI, to accesskit_unix (the AT-SPI adapter GPUI's Linux windows use) and to
+wgpu-hal (the Vulkan and OpenGL layer they draw through).
 
 Base: GPUI 0.3.0 from crates.io: gpui, gpui_platform_apple, gpui_platform_linux,
 gpui_platform_macos, gpui_platform_windows, gpui_renderer_d3d11 and gpui_renderer_wgpu; and
-accesskit_unix 0.22.1
+accesskit_unix 0.22.1 and wgpu-hal 31.0.1
 (versions and checksums in scripts/gpui-patch.sh).
 scripts/gpui-patch.sh sync unpacks each into third_party/gpui/<crate> (gitignored) and applies
 this patch; Cargo uses those folders through [patch.crates-io] in Cargo.toml.
@@ -177,6 +178,14 @@ is what GTK's AtkSocket does for WebKitGTK. With no plug set nothing is looked u
 the walk for a plug's node runs only while a screen reader has the adapter active. Send it
 upstream (github.com/AccessKit/accesskit) and drop it once AccessKit can embed a foreign
 AT-SPI object.
+
+wgpu-hal 31.0.1 (memory, Linux):
+- vulkan/command.rs: command buffers are allocated 2 at a time, not 16. wgpu-core never frees an
+  encoder, each has its own pool, and a frame's use a couple of buffers each, so most of them
+  were memory never used. A pool that runs out still allocates more.
+- gles/device.rs: a program's shaders are detached before they are deleted. OpenGL keeps a
+  deleted shader while it is attached, so every compiled one stayed for the app's life.
+Send both upstream (github.com/gfx-rs/wgpu) and drop the crate once a release has them.
 
 Send these upstream (github.com/zed-industries/gpui); remove each part once a release has
 it, and this patch, scripts/gpui-patch.sh and [patch.crates-io] once none is left.
@@ -7045,3 +7054,31 @@ index b25f2f440f395823e004a2353b3f569263e4ec74..7fdba0c95f99a726c137e1d128bebf4f
                      }
                      PrimitiveBatch::Underlines(range) => self.draw_instances(
                          &instance_bindings.underlines,
+diff --git a/third_party/gpui/wgpu-hal/src/gles/device.rs b/third_party/gpui/wgpu-hal/src/gles/device.rs
+index 20c5634f419c431cd97a29cebd77fcc4c5f80415..e0a006339bc208b47d132a88b1a4b60b4a87ec28 100644
+--- a/third_party/gpui/wgpu-hal/src/gles/device.rs
++++ b/third_party/gpui/wgpu-hal/src/gles/device.rs
+@@ -886,6 +886,8 @@ impl super::Device {
+         unsafe { gl.link_program(program) };
+ 
+         for shader in shaders_to_delete {
++            // Nimbra: GL keeps a deleted shader for as long as it is attached to a program.
++            unsafe { gl.detach_shader(program, shader) };
+             unsafe { gl.delete_shader(shader) };
+         }
+ 
+diff --git a/third_party/gpui/wgpu-hal/src/vulkan/command.rs b/third_party/gpui/wgpu-hal/src/vulkan/command.rs
+index 11eb6a24d3ef1d111a6a87a44a084e31b36c2607..98b0cce97ccf8265ad783a9c1a61a5d377bfad2b 100644
+--- a/third_party/gpui/wgpu-hal/src/vulkan/command.rs
++++ b/third_party/gpui/wgpu-hal/src/vulkan/command.rs
+@@ -4,7 +4,9 @@ use ash::vk;
+ use core::{mem, ops::Range};
+ use hashbrown::hash_map::Entry;
+ 
+-const ALLOCATION_GRANULARITY: u32 = 16;
++/// Nimbra: 2, not 16. Each encoder has a pool of its own and wgpu-core keeps them all, so
++/// buffers never used stayed allocated. A pool that needs more still gets more.
++const ALLOCATION_GRANULARITY: u32 = 2;
+ const DST_IMAGE_LAYOUT: vk::ImageLayout = vk::ImageLayout::TRANSFER_DST_OPTIMAL;
+ 
+ /// The layout for `usage`. Identical to [`conv::derive_image_layout`] except that
