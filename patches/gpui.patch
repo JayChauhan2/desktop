@@ -5562,7 +5562,7 @@ index 61b43c634f2fc4d5be49cb62269802886b8356b0..bb39cd0e7157678f1590cda2f0101ec9
          })
      }
 diff --git a/third_party/gpui/gpui_platform_linux/src/linux/x11/window.rs b/third_party/gpui/gpui_platform_linux/src/linux/x11/window.rs
-index f86d6094cd213bc77a9b78c1454277b3b5632d88..a9f5dfc7df33e704de3e704ce77bc922f6df880b 100644
+index f86d6094cd213bc77a9b78c1454277b3b5632d88..09a03d3062055c8317da687cd5d29029a1f8e0e7 100644
 --- a/third_party/gpui/gpui_platform_linux/src/linux/x11/window.rs
 +++ b/third_party/gpui/gpui_platform_linux/src/linux/x11/window.rs
 @@ -32,7 +32,8 @@ use std::{
@@ -6005,7 +6005,7 @@ index f86d6094cd213bc77a9b78c1454277b3b5632d88..a9f5dfc7df33e704de3e704ce77bc922
      fn on_request_frame(&self, callback: Box<dyn FnMut(RequestFrameOptions)>) {
          self.0.callbacks.borrow_mut().request_frame = Some(callback);
      }
-@@ -1784,20 +2025,40 @@ impl PlatformWindow for X11Window {
+@@ -1784,20 +2025,38 @@ impl PlatformWindow for X11Window {
          let Some(renderer) = &mut inner.renderer else {
              return;
          };
@@ -6014,8 +6014,6 @@ index f86d6094cd213bc77a9b78c1454277b3b5632d88..a9f5dfc7df33e704de3e704ce77bc922
 +        self.0.frame_timer.wake();
  
          if renderer.device_lost() {
-+            // The first frame after the recovery gets a second try of its own.
-+            inner.frame_refused = false;
 +            let now = std::time::Instant::now();
 +            if inner.recovery_retry.is_some_and(|(at, _)| now < at) {
 +                inner.force_render_after_recovery = true;
@@ -6049,7 +6047,7 @@ index f86d6094cd213bc77a9b78c1454277b3b5632d88..a9f5dfc7df33e704de3e704ce77bc922
                  }
              }
  
-@@ -1805,7 +2066,11 @@ impl PlatformWindow for X11Window {
+@@ -1805,7 +2064,11 @@ impl PlatformWindow for X11Window {
              return;
          }
  
