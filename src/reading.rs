@@ -348,6 +348,9 @@ fn shown_start(blocks: &[Block]) -> Option<Vec<Block>> {
     None
 }
 
+/// The room between a message's recipients line and the focus ring round it, at its sides.
+const RING_ROOM: f32 = 6.;
+
 /// Follows a link in a message's text, clicked or pressed with Return on its stop: a
 /// `mailto:` writes from `account`, anything else opens in the browser. Only http, https
 /// and mailto links reach the reader's text.
@@ -4283,9 +4286,13 @@ impl Nimbra {
                                     .items_center()
                                     .gap(dp(4.))
                                     // Shrinks with the column (a narrow pane, a large interface
-                                    // size) instead of running under the reply buttons.
+                                    // size) instead of running under the reply buttons. Its
+                                    // words clip themselves: clipped here, the line would cut
+                                    // off its own focus ring, which goes round it with some
+                                    // room beside the words.
                                     .min_w(dp(0.))
-                                    .overflow_hidden()
+                                    .mx(dp(-RING_ROOM))
+                                    .px(dp(RING_ROOM))
                                     .when(has_details, |d| d.cursor_pointer())
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         if !has_details {
@@ -4319,7 +4326,8 @@ impl Nimbra {
                                     .child(
                                         gpui::canvas(
                                             move |bounds, window, _| {
-                                                let width = from_screen(bounds.size.width);
+                                                let width =
+                                                    from_screen(bounds.size.width) - 2. * RING_ROOM;
                                                 let old = summary_rooms
                                                     .borrow_mut()
                                                     .insert(summary_key, width);
