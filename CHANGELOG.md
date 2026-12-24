@@ -44,6 +44,7 @@
 - **The Snooze and Send later menus line up.** The suggestion under the field, and the times below it, are now as wide as the field.
 - **The focus ring shows whole around a message's recipients.** Moving to the "to" line under a sender's name with Tab showed only the ring's corners.
 - **On Windows, Nimbra stays in front after you pick a language to translate into.** Choosing one from the ⋯ menu's Translate list could drop the window behind your other apps.
+- **All inboxes keeps an account's mail when it can't be checked.** When an account was slow to answer or couldn't be reached, its emails could be missing from All inboxes. The ones saved on your computer now show until it answers.
 
 ## [0.1.83] - 2026-12-23
 
