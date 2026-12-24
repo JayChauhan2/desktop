@@ -1638,7 +1638,7 @@ impl Nimbra {
         for position in (0..self.history.len()).rev() {
             let row = self.history[position];
             if theirs(self, row) {
-                if !self.hand_over(row, account) {
+                if !self.hand_over(row) {
                     self.forget_cleared(position, cx);
                 }
             } else {
@@ -1658,34 +1658,35 @@ impl Nimbra {
         }
     }
 
-    /// A combined row cleared as `account`'s copy becomes the next account's copy cleared
-    /// with it, so Undo brings that one back. False when no other was.
-    fn hand_over(&mut self, row: usize, account: &str) -> bool {
-        let Some(key) = self.undo_key(row) else {
+    /// A combined row cleared as the copy of an account that goes becomes the next account's
+    /// copy cleared with it, so Undo brings that one back. False when no other was.
+    fn hand_over(&mut self, row: usize) -> bool {
+        let copies = self
+            .undo_key(row)
+            .and_then(|key| self.removed_duplicates.remove(&key));
+        let mut copies = copies.unwrap_or_default().into_iter();
+        let Some(next) = copies.next() else {
             return false;
         };
-        let mut copies = self.removed_duplicates.remove(&key).unwrap_or_default();
-        copies.retain(|copy| copy.account != account);
-        for copy in &mut copies {
-            copy.mail.account = Some(copy.account.clone());
-        }
-        if copies.is_empty() {
-            return false;
-        }
-        let next = copies.remove(0);
+        let rest: Vec<_> = copies.collect();
         self.mails[row] = next.mail;
-        self.mails[row].duplicates = copies.iter().map(|copy| copy.mail.clone()).collect();
+        self.mails[row].duplicates = rest.iter().map(|copy| copy.mail.clone()).collect();
         if let Some(key) = self.undo_key(row) {
             self.removed_by.insert(key.clone(), next.change);
-            self.removed_duplicates.insert(key, copies);
+            self.removed_duplicates.insert(key, rest);
         }
         true
     }
 
     /// Takes out the rows of other accounts signed out or turned off since they were asked
     /// for or kept (an account's own Snoozed lists every account's): nothing brings one back.
+    /// A message to send later stays while its account is off: it waits until it is on.
     pub(super) fn leave_out_gone(&self, mails: &mut Vec<Mail>) {
-        mails.retain(|mail| mail.account.as_deref().is_none_or(|of| self.is_on(of)));
+        mails.retain(|mail| {
+            let later = mail.id.as_deref().is_some_and(scheduled_row);
+            let here = |of| self.is_on(of) || (later && self.keeps(of));
+            mail.account.as_deref().is_none_or(here)
+        });
     }
 
     /// Whether `account` is here and turned on.

@@ -2566,18 +2566,22 @@ fn clear_store(store: &Arc<crate::store::Store>) {
     nimbra_core::mailstore::clear(store);
 }
 
-/// Takes `account`'s rows out of the Snoozed and Reminders another account's `store` keeps,
-/// which list every account's. Blocking (disk).
+/// Takes `account`'s mail out of what another account's `store` keeps: the rows of its Snoozed
+/// and Reminders, which list every account's, and messages to send later. Blocking (disk).
 pub(super) fn forget_mail_in(store: &crate::store::Store, account: &str) -> anyhow::Result<()> {
     for view in [View::Snoozed, View::Reminders] {
-        let record = record(view, false);
-        // One never listed has no record, and still needs loading.
-        if store.load::<Vec<crate::data::Row>>(&record).is_some() {
-            store.update(&record, |rows: &mut Vec<crate::data::Row>| {
+        // After any save on its way. A list never kept stays nothing: it still needs loading.
+        let others = |rows: &mut Option<Vec<crate::data::Row>>| {
+            if let Some(rows) = rows {
                 rows.retain(|row| row.account.as_deref() != Some(account));
-            })?;
-        }
+            }
+        };
+        store.update(&record(view, false), others)?;
     }
+    // By account: another's draft can have the same id.
+    store.update("scheduled", |list: &mut Vec<Scheduled>| {
+        list.retain(|item| item.account.as_deref() != Some(account));
+    })?;
     Ok(())
 }
 

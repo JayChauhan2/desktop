@@ -1954,10 +1954,22 @@ fn an_account_signed_out_leaves_what_another_store_keeps() {
         row("c9", Some("left")),
     ];
     store.save(&record(View::Snoozed, None), &rows).unwrap();
+    for account in ["gone", "left"] {
+        let item = Scheduled {
+            draft_id: account.into(),
+            at_ms: 1,
+            subject: "Later".into(),
+            account: Some(account.into()),
+        };
+        scheduled::add(&store, item).unwrap();
+    }
     accounts::forget_mail_in(&store, "gone").unwrap();
     let kept: Vec<Row> = store.load(&record(View::Snoozed, None)).unwrap();
     let kept: Vec<_> = kept.iter().filter_map(|row| row.id.as_deref()).collect();
     assert_eq!(kept, ["own", "c9"]);
+    let later = scheduled::list(&store);
+    let later: Vec<_> = later.iter().map(|item| item.draft_id.as_str()).collect();
+    assert_eq!(later, ["left"]);
     // Never listed, it still has no record: it loads when it is first opened.
     let reminders: Option<Vec<Row>> = store.load(&record(View::Reminders, None));
     assert!(reminders.is_none());

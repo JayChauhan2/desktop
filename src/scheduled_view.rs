@@ -25,7 +25,10 @@ impl Nimbra {
                 .filter(|(keeper, _)| keeper.as_str() != shown)
                 .map(|(keeper, list)| (keeper.as_str(), list.as_slice())),
         );
-        scheduled_box::waiting(lists, shown, every)
+        let mut found = scheduled_box::waiting(lists, shown, every);
+        // Not one of an account signed out, kept with the account shown as it was written.
+        found.retain(|w| w.account == shown || self.keeps(&w.account));
+        found
     }
 
     /// The drafts of `account` set to go out later: those waiting, and those still being
@@ -365,8 +368,7 @@ impl Nimbra {
         }
     }
 
-    /// Puts a record in its keeper's list, in memory and in the store. Blocking work is off
-    /// the main thread.
+    /// Puts a record in its keeper's list, in memory and in the store.
     fn put_waiting(&mut self, keeper: String, item: Scheduled, cx: &mut Context<Self>) {
         let list = if keeper == self.account_id {
             Some(&mut self.scheduled)
@@ -385,17 +387,12 @@ impl Nimbra {
             self.tell(crate::app::store_unavailable());
             return;
         };
-        let writing = self.writes.begin();
+        // In the writer's queue at once: signing out waits for it (`forget_mail_in`).
+        let adding = scheduled::add_soon(&store, item);
         cx.spawn(async move |this, cx| {
-            let added = cx
-                .background_executor()
-                .spawn(async move {
-                    let _writing = writing;
-                    scheduled::add(&store, item)
-                })
-                .await;
+            let added = matches!(adding.await, Ok(Ok(())));
             this.update(cx, |this, cx| {
-                if added.is_err() {
+                if !added {
                     this.tell_failure(t!("scheduling-not-saved"));
                 }
                 this.reread_scheduled(cx);
