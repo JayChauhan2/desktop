@@ -126,6 +126,19 @@ impl Wanted<'_> {
             darkened: look.darkened && !self.light,
         }
     }
+
+    /// Whether the page its view has, loaded as `page`, does for `look` (its own). One of a
+    /// conversation beside the open one may have been open itself: it keeps the remote
+    /// images it was shown with, rather than load again without them and once more with
+    /// them on the way back. An open one matches exactly, so it loads again when images are
+    /// turned off, and a page without images never counts as one with them.
+    fn does(&self, page: Option<Look>, look: Look) -> bool {
+        let with_images = Look {
+            images: true,
+            ..look
+        };
+        page == Some(look) || (self.ahead && !self.open && page == Some(with_images))
+    }
 }
 
 pub enum Event {
@@ -147,6 +160,8 @@ pub enum Event {
     Links(u64, Vec<crate::webview::PageLink>),
     /// A click in that view's email began: the reader lets go of what it picked.
     Pressed,
+    /// No email has been shown for `REST`.
+    Rested,
 }
 
 /// The link under the pointer in an email, for the window to show where it goes, and
@@ -568,6 +583,10 @@ const MEASURE_AGAIN_AFTER: std::time::Duration = std::time::Duration::from_milli
 /// latest message when that was open), or its latest when none was.
 const KEEP_LEFT: usize = 1;
 
+/// How long the view kept (`KEEP_LEFT`) stays while no email is shown (`MailViews::rest`):
+/// its web process holds tens of megabytes.
+const REST: std::time::Duration = std::time::Duration::from_secs(120);
+
 /// The web views of the conversation a window shows.
 pub struct MailViews {
     /// The words a search found, marked in the emails (`lit_html`).
@@ -575,6 +594,8 @@ pub struct MailViews {
     slots: HashMap<String, Rc<Slot>>,
     /// The slots not wanted now, kept for a return (`KEEP_LEFT`), most recently left first.
     left: std::collections::VecDeque<String>,
+    /// Counts down to letting the view kept go, while no email is shown (`rest`).
+    resting: Option<gpui::Task<()>>,
     next: u64,
     tell: UnboundedSender<Event>,
     zoom: f32,
@@ -641,6 +662,7 @@ impl MailViews {
             MailViews {
                 slots: HashMap::new(),
                 left: std::collections::VecDeque::new(),
+                resting: None,
                 next: 0,
                 tell,
                 zoom: 1.,
@@ -694,6 +716,9 @@ impl MailViews {
         for image in self.dropped.borrow_mut().drain(..) {
             let _ = window.drop_image(image);
         }
+        if !wanted.is_empty() {
+            self.resting = None;
+        }
         // Nothing else of the app's over the emails: a hole where the link shows.
         let cover = cover.or_else(|| self.peek_hole());
         // Left now: hidden, and kept if among the last `KEEP_LEFT` left; older ones go.
@@ -736,6 +761,8 @@ impl MailViews {
             || self.slots.values().any(|slot| slot.first_look.borrow().is_some());
         for want in wanted {
             let look = want.look(look);
+            let page = self.slots.get(&want.key).and_then(|slot| slot.page.get());
+            let does = want.does(page, look);
             let Wanted {
                 key,
                 html,
@@ -743,6 +770,7 @@ impl MailViews {
                 latest,
                 account: own,
                 history,
+                ahead,
                 ..
             } = want;
             let slot = match self.slots.get(&key) {
@@ -829,7 +857,7 @@ impl MailViews {
                 slot.view.set_visible(false);
                 continue;
             }
-            if slot.page.get() != Some(look) {
+            if !does {
                 // Another page: its picture is of the old one.
                 slot.loaded.set(false);
                 slot.drop_snapshot();
@@ -843,6 +871,9 @@ impl MailViews {
                     Some(own.unwrap_or(account)),
                 );
                 slot.page.set(Some(look));
+            } else if ahead {
+                // Pictures are for the conversation on screen only.
+                slot.drop_snapshot();
             }
             slot.view.set_zoom(zoom);
             // Measured at another zoom (or kept while the zoom changed): measured again.
@@ -876,6 +907,40 @@ impl MailViews {
             }
         }
         true
+    }
+
+    /// The open mail has no email to show: it is plain text, or not read yet. The next one
+    /// may, so the view left last is kept, hidden, as `sync` keeps it, and with it the
+    /// emails' web process, which takes longer to start than an email to show. Only for a
+    /// while (`REST`).
+    pub fn rest(&mut self, window: &mut gpui::Window, cx: &gpui::App) {
+        let look = Look {
+            images: false,
+            dark: false,
+            darkened: false,
+        };
+        self.sync(Vec::new(), look, "", self.zoom, false, None, window);
+        if self.resting.is_none() && !self.slots.is_empty() {
+            let (timer, tell) = (cx.background_executor(), self.tell.clone());
+            let rest = timer.timer(REST);
+            self.resting = Some(timer.spawn(async move {
+                rest.await;
+                let _ = tell.unbounded_send(Event::Rested);
+            }));
+        }
+    }
+
+    /// Lets the view kept for a return go when its account has (signed out, removed or
+    /// turned off): `here` says, by the account's id, whether it is still shown.
+    pub fn keep_left_of(&mut self, here: impl Fn(&str) -> bool) {
+        let gone = self
+            .left
+            .iter()
+            .find(|key| !key.split_once(':').is_some_and(|(id, _)| here(id)))
+            .cloned();
+        if let Some(key) = gone {
+            self.forget(&key);
+        }
     }
 
     /// A reply shown from Send gives way to its own copy (`sent`: the Message-ID it showed
@@ -979,6 +1044,13 @@ impl MailViews {
         match event {
             // The reader's own, not the views' (`Nimbra::clear_reader_selection`).
             Event::Pressed => false,
+            Event::Rested => {
+                // Not when an email was shown meanwhile.
+                if self.resting.is_some() {
+                    self.clear();
+                }
+                false
+            }
             Event::Loaded(id) => {
                 if let Some(slot) = self.slots.values().find(|s| s.id == id) {
                     slot.loaded.set(true);
@@ -1285,6 +1357,7 @@ impl MailViews {
         }
         self.slots.clear();
         self.left.clear();
+        self.resting = None;
         self.restarts.clear();
     }
 
@@ -1709,6 +1782,59 @@ mod tests {
             ..thread
         };
         assert!(!want(false, false).look(held).images);
+    }
+
+    #[test]
+    fn an_email_left_keeps_its_images_until_it_is_opened_without_them() {
+        let with = Look {
+            images: true,
+            dark: false,
+            darkened: false,
+        };
+        let without = Look {
+            images: false,
+            ..with
+        };
+        let want = |open, ahead| Wanted {
+            key: "k".into(),
+            html: "",
+            open,
+            latest: true,
+            account: None,
+            history: false,
+            images: false,
+            light: false,
+            ahead,
+        };
+        // Moved off, beside the open one: as it was shown, not loaded again.
+        assert!(want(false, true).does(Some(with), without));
+        assert!(want(false, true).does(Some(without), without));
+        // Images turned off: the open one loads again, and the folded ones with it.
+        assert!(!want(true, false).does(Some(with), without));
+        assert!(!want(false, false).does(Some(with), without));
+        // Loaded without images, it never counts as having them.
+        assert!(!want(false, true).does(Some(without), with));
+        assert!(!want(true, false).does(Some(without), with));
+        // Another theme, or nothing loaded yet: loaded.
+        let dark = Look {
+            dark: true,
+            ..without
+        };
+        assert!(!want(false, true).does(Some(with), dark));
+        assert!(!want(false, true).does(None, without));
+    }
+
+    #[test]
+    fn an_email_kept_goes_with_its_account() {
+        let (mut views, _events) = MailViews::new();
+        // The first account's id is "".
+        for (key, account) in [("b2:t1#0", "b2"), (":t1#0", "")] {
+            views.left.push_front(key.into());
+            views.keep_left_of(|id| id == account);
+            assert_eq!(views.left, [key]);
+            views.keep_left_of(|id| id == "c3");
+            assert!(views.left.is_empty());
+        }
     }
 
     #[test]
