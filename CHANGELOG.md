@@ -10,6 +10,7 @@
 ### Fixed
 
 - **A first launch opens on Connect your inbox again.** With no account added yet, Nimbra stayed on the loading screen instead of asking which account to connect. Thanks, [SpaceMan2049](https://github.com/SpaceMan2049), for the report.
+- **Emails with emoji show on Fedora again.** On Linux systems whose color emoji come in the newer font format, as Fedora's do, an email with an emoji in it failed to show, and one in a message you wrote made the editor start over. Thanks, [thoriqadillah](https://github.com/thoriqadillah), for the report.
 
 ## [0.1.84] - 2026-12-24
 

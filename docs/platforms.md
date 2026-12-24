@@ -400,6 +400,14 @@ look for the module beside itself, and for the dictionaries where the system kee
 .rpm `(hunspell-en-US or myspell-en_US)` (Fedora's and openSUSE's names), the PKGBUILD has
 `hunspell-en_us` as an optional dependency.
 
+FreeType is the system's too, but not the headers WebKit is built with. FreeType 2.13.0 made
+the structs color emoji fonts in the COLRv1 format are read into larger, under the same
+library name, so a WebKit built with Ubuntu 22.04's headers (2.11.1) crashed on the first
+emoji where the library is newer and the emoji font is COLRv1 (Fedora). The script builds with
+FreeType 2.13.3's headers, pinned by their SHA-256, and `patches/wpewebkit-colrv1.patch` stops
+a build with older ones and leaves COLRv1 fonts' colors out where the system's library is older
+than 2.13 (Ubuntu 22.04, Debian 12), whose own emoji fonts are bitmaps.
+
 It is built once per version, not on every push (a WebKit build takes hours), and pinned:
 
 - `linux/wpe.lock` names the version, its tarball's SHA-256, a build number (a new one for a
