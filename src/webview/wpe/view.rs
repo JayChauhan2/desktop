@@ -49,41 +49,22 @@ fn dark_surface() -> (f64, f64, f64) {
 /// Whether WebKit must draw the mail on the GPU: the processor draws everything else the
 /// same (`glue.c`), but flattens 3D (perspective, turns out of the page) and leaves out the
 /// blur of `backdrop-filter`. Only what is written as CSS counts, not the word "perspective"
-/// in a sentence.
+/// in a sentence; nor does `translateZ`, which moves nothing without a perspective.
 fn needs_gpu(html: &str) -> bool {
-    const FUNCTIONS: [&str; 6] = [
-        "perspective",
-        "rotate3d",
-        "rotatex",
-        "rotatey",
-        "matrix3d",
-        "translatez",
-    ];
-    let html = html.as_bytes();
-    let ends = |before: &[u8], name: &str| {
-        before
-            .len()
-            .checked_sub(name.len())
-            .is_some_and(|start| before[start..].eq_ignore_ascii_case(name.as_bytes()))
-    };
-    // Looked for from the character after or in each name, which pictures written into the
-    // mail (base64) never have: one quick pass over a large mail.
-    html.iter().enumerate().any(|(at, byte)| {
-        let (before, after) = (&html[..at], &html[at + 1..]);
-        match byte {
-            b'(' => FUNCTIONS.iter().any(|name| ends(before, name)),
-            b':' => ["perspective", "backdrop-filter"]
-                .iter()
-                .any(|name| ends(before.trim_ascii_end(), name)),
-            b'-' => {
-                ends(before, "preserve")
-                    && after
-                        .get(..2)
-                        .is_some_and(|dimension| dimension.eq_ignore_ascii_case(b"3d"))
-            }
-            _ => false,
-        }
-    })
+    let html = html.to_ascii_lowercase();
+    [
+        "perspective:",
+        "perspective :",
+        "perspective(",
+        "rotate3d(",
+        "rotatex(",
+        "rotatey(",
+        "matrix3d(",
+        "preserve-3d",
+        "backdrop-filter",
+    ]
+    .iter()
+    .any(|css| html.contains(css))
 }
 
 /// The main thread's side of a view, shared with what draws it and its events (`super`).
@@ -941,7 +922,6 @@ mod tests {
             "transform:ROTATEY(60deg)",
             "transform:rotate3d(1,1,0,60deg)",
             "transform:matrix3d(1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1)",
-            "transform:translateZ(0)",
             "transform-style:preserve-3d",
             "-webkit-backdrop-filter:blur(4px)",
         ] {
@@ -949,11 +929,8 @@ mod tests {
         }
         for html in [
             "",
-            "(",
-            "3d:",
-            "preserve-3",
             "<p>A new perspective (ours) on 3D-printing</p>",
-            "<p style=\"transform:rotate(3deg) translate3d(0,0,0);filter:blur(1px)\">Sale</p>",
+            "<p style=\"transform:rotate(3deg) translate3d(0,0,0) translateZ(0);filter:blur(1px)\">Sale</p>",
             "<style>@keyframes a{to{opacity:0}} p{animation:a 1s infinite}</style><p>Sale</p>",
         ] {
             assert!(!needs_gpu(html), "{html}");
