@@ -105,6 +105,10 @@ server draws with (the Wayland dmabuf feedback's main device, or X11's DRI3 one)
 already reads to pick the GPU its windows draw on, so the app can draw its WebKit views on
 the same one (src/webview/wpe/gpu.rs).
 
+gpui_renderer_wgpu (cosmic_text_system.rs): the system's fonts are read on a thread, so the
+window is made meanwhile. add_fonts keeps what it is given until the first other use of the
+text system, which waits for the system's fonts and adds the rest after them, as before.
+
 gpui, gpui_platform_linux (Wayland) and gpui_renderer_wgpu, for the see-through sidebar:
 - background_blur() says whether the desktop blurs what is behind windows now, from the
   capabilities event of ext-background-effect-v1 (GPUI ignored it) or KDE's older protocol
@@ -6931,6 +6935,145 @@ index ae8cac64608a7d7f76df44db7abe5b6e2f1b09d0..961e56b9f03720f17324640c2e5aad59
              font_params,
              self.invalidate_devices.clone(),
          )
+diff --git a/third_party/gpui/gpui_renderer_wgpu/src/cosmic_text_system.rs b/third_party/gpui/gpui_renderer_wgpu/src/cosmic_text_system.rs
+index cbd64756664f1a283c73011b310d0a8082be33e1..662689a416e94e49f4d4fdc56188777a82e0702e 100644
+--- a/third_party/gpui/gpui_renderer_wgpu/src/cosmic_text_system.rs
++++ b/third_party/gpui/gpui_renderer_wgpu/src/cosmic_text_system.rs
+@@ -12,16 +12,27 @@ use gpui::{
+ 
+ use gpui_util::collections::FxHashMap;
+ use itertools::Itertools;
+-use parking_lot::RwLock;
++use parking_lot::{Mutex, RwLock};
+ use smallvec::SmallVec;
+-use std::{borrow::Cow, ops::Range, sync::Arc};
++use std::{
++    borrow::Cow,
++    ops::Range,
++    sync::{Arc, LazyLock},
++};
+ use swash::{
+     scale::{Render, ScaleContext, Source, StrikeWith},
+     zeno::{Format, Vector},
+ };
+ use unicode_segmentation::UnicodeSegmentation;
+ 
+-pub struct CosmicTextSystem(RwLock<CosmicTextSystemState>);
++pub struct CosmicTextSystem(
++    LazyLock<RwLock<CosmicTextSystemState>, MakeState>,
++    /// Nimbra: the fonts added before the state is made, which takes them.
++    Arc<Mutex<Option<Vec<Cow<'static, [u8]>>>>>,
++);
++
++/// Nimbra: makes the state at its first use.
++type MakeState = Box<dyn FnOnce() -> RwLock<CosmicTextSystemState> + Send>;
+ 
+ #[derive(Debug, Clone, PartialEq, Eq, Hash)]
+ struct FontKey {
+@@ -128,20 +139,16 @@ impl CosmicTextSystem {
+             .missing_glyphs(text, font_runs, missing_text_indices)
+     }
+ 
++    /// Nimbra: the system's fonts are read on a thread, so the app can go on to open its
++    /// window; the first use of the text system other than `add_fonts` waits for them.
+     pub fn new(system_font_fallback: &str) -> Self {
+-        let font_system = FontSystem::new();
+-
+-        Self(RwLock::new(CosmicTextSystemState {
+-            font_system,
+-            scratch: ShapeBuffer::default(),
+-            swash_scale_context: ScaleContext::new(),
+-            pending_glyph_images: FxHashMap::default(),
+-            loaded_fonts: Vec::new(),
+-            loaded_font_ids_by_key: FxHashMap::default(),
+-            font_ids_by_family_cache: FxHashMap::default(),
+-            system_font_fallback: system_font_fallback.to_string(),
+-            missing_glyph_sink: None,
+-        }))
++        let scan = std::thread::Builder::new()
++            .name("system-fonts".into())
++            .spawn(FontSystem::new);
++        Self::with_font_system(system_font_fallback, move || match scan.map(|s| s.join()) {
++            Result::Ok(Result::Ok(font_system)) => font_system,
++            _ => FontSystem::new(),
++        })
+     }
+ 
+     pub fn new_without_system_fonts(system_font_fallback: &str) -> Self {
+@@ -149,24 +156,46 @@ impl CosmicTextSystem {
+             "en-US".to_string(),
+             cosmic_text::fontdb::Database::new(),
+         );
++        Self::with_font_system(system_font_fallback, move || font_system)
++    }
+ 
+-        Self(RwLock::new(CosmicTextSystemState {
+-            font_system,
+-            scratch: ShapeBuffer::default(),
+-            swash_scale_context: ScaleContext::new(),
+-            pending_glyph_images: FxHashMap::default(),
+-            loaded_fonts: Vec::new(),
+-            loaded_font_ids_by_key: FxHashMap::default(),
+-            font_ids_by_family_cache: FxHashMap::default(),
+-            system_font_fallback: system_font_fallback.to_string(),
+-            missing_glyph_sink: None,
+-        }))
++    fn with_font_system(
++        system_font_fallback: &str,
++        font_system: impl FnOnce() -> FontSystem + Send + 'static,
++    ) -> Self {
++        let system_font_fallback = system_font_fallback.to_string();
++        let added = Arc::new(Mutex::new(Some(Vec::new())));
++        let make = {
++            let added = added.clone();
++            move || {
++                let mut state = CosmicTextSystemState {
++                    font_system: font_system(),
++                    scratch: ShapeBuffer::default(),
++                    swash_scale_context: ScaleContext::new(),
++                    pending_glyph_images: FxHashMap::default(),
++                    loaded_fonts: Vec::new(),
++                    loaded_font_ids_by_key: FxHashMap::default(),
++                    font_ids_by_family_cache: FxHashMap::default(),
++                    system_font_fallback,
++                    missing_glyph_sink: None,
++                };
++                // After the system's, as when they are added to a made state.
++                state.add_fonts(added.lock().take().unwrap_or_default());
++                RwLock::new(state)
++            }
++        };
++        Self(LazyLock::new(Box::new(make)), added)
+     }
+ }
+ 
+ impl PlatformTextSystem for CosmicTextSystem {
+     fn add_fonts(&self, fonts: Vec<Cow<'static, [u8]>>) -> Result<()> {
+-        self.0.write().add_fonts(fonts)
++        if let Some(added) = self.1.lock().as_mut() {
++            added.extend(fonts);
++            return Ok(());
++        }
++        self.0.write().add_fonts(fonts);
++        Ok(())
+     }
+ 
+     fn set_missing_glyph_sink(&self, sink: Option<Arc<dyn MissingGlyphSink>>) {
+@@ -326,13 +355,12 @@ impl CosmicTextSystemState {
+     }
+ 
+     #[profiling::function]
+-    fn add_fonts(&mut self, fonts: Vec<Cow<'static, [u8]>>) -> Result<()> {
++    fn add_fonts(&mut self, fonts: Vec<Cow<'static, [u8]>>) {
+         self.font_ids_by_family_cache.clear();
+         let db = self.font_system.db_mut();
+         for bytes in fonts {
+             db.load_font_source(cosmic_text::fontdb::Source::Binary(Arc::new(bytes)));
+         }
+-        Ok(())
+     }
+ 
+     #[profiling::function]
 diff --git a/third_party/gpui/gpui_renderer_wgpu/src/shaders.wgsl b/third_party/gpui/gpui_renderer_wgpu/src/shaders.wgsl
 index 8dd2d02232995c162ac8d4bed05016368cccefda..cfe7e70f16742f072ff62b0d7a9d2e2a106d8d6a 100644
 --- a/third_party/gpui/gpui_renderer_wgpu/src/shaders.wgsl

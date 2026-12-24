@@ -31,9 +31,9 @@ pub use loader::Fns;
 pub use view::{EmailMenu, EmailMenuItem, WpeView};
 
 /// Whether the app's web views are WPE's: in a build with WPE WebKit (`cfg(nimbra_wpe)`),
-/// where its sandbox can run (`sandbox::check`). Decided once, at the first ask; otherwise
-/// emails show in Nimbra's own reader and messages are written in the plain editor, and
-/// the log says why.
+/// where its sandbox can run (`sandbox::check`). Decided once, at the first ask, which `main`
+/// makes on a thread (another ask waits for its answer); otherwise emails show in Nimbra's own
+/// reader and messages are written in the plain editor, and the log says why.
 pub fn chosen() -> bool {
     static CHOSEN: OnceLock<bool> = OnceLock::new();
     *CHOSEN.get_or_init(|| {
@@ -163,9 +163,9 @@ thread_local! {
 }
 
 /// Starts handling what WebKit says, on the main thread. Once, at launch; without it no
-/// WPE view is made (tests).
+/// WPE view is made (tests). Leaves asking `chosen` to `run`: it may still be finding out.
 pub fn install(cx: &mut gpui::App) {
-    if EVENTS.get().is_some() || !chosen() {
+    if EVENTS.get().is_some() {
         return;
     }
     let (events, mut received) = unbounded::<Event>();
