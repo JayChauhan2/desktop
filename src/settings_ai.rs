@@ -481,15 +481,14 @@ impl SettingsWindow {
         }
         let kept = self.ai.key_saved.is_some_and(|(p, s)| p == provider && s);
         let saved = kept && settings.key_fits(provider);
-        let detail = match (provider, saved) {
-            _ if kept && !saved && !settings.custom_key_for.is_empty() => {
-                t!(
-                    "settings-ai-key-elsewhere",
-                    address = settings.custom_key_for.clone()
-                )
-            }
-            (_, true) => t!("settings-ai-key-saved"),
-            (Provider::Custom, false) => t!("settings-ai-key-optional"),
+        let elsewhere = settings
+            .custom_key_for
+            .clone()
+            .filter(|service| kept && !saved && !service.is_empty());
+        let detail = match (provider, saved, elsewhere) {
+            (_, _, Some(address)) => t!("settings-ai-key-elsewhere", address = address),
+            (_, true, _) => t!("settings-ai-key-saved"),
+            (Provider::Custom, false, _) => t!("settings-ai-key-optional"),
             _ => t!("settings-ai-key-detail"),
         };
         let focus = self.ai.key.read(cx).focus_handle(cx);

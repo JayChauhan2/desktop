@@ -151,7 +151,8 @@ pub struct Settings {
     /// menus can tell without the keychain.
     pub keys: Vec<Provider>,
     /// The service the key of `Custom` was saved for (`custom_service`): it goes to no other.
-    pub custom_key_for: String,
+    /// Empty: to none. None: settings from before this was kept (`with_key_service`).
+    pub custom_key_for: Option<String>,
     /// The providers whose model the user chose themselves. The others get the cheapest
     /// (`cheapest.rs`), picked again when their list changes.
     pub picked: Vec<Provider>,
@@ -189,7 +190,7 @@ impl Default for Settings {
             codex_path: None,
             antigravity_path: None,
             keys: Vec::new(),
-            custom_key_for: String::new(),
+            custom_key_for: None,
             picked: Vec::new(),
             acknowledged: Vec::new(),
             voice_acknowledged: Vec::new(),
@@ -209,7 +210,7 @@ impl Settings {
             codex_path: None,
             antigravity_path: None,
             keys: Vec::new(),
-            custom_key_for: String::new(),
+            custom_key_for: None,
             acknowledged: Vec::new(),
             voice_acknowledged: Vec::new(),
             ..self.clone()
@@ -262,7 +263,10 @@ impl Settings {
 
     /// Whether the key saved for `provider` is for the service it is set to now.
     pub fn key_fits(&self, provider: Provider) -> bool {
-        provider != Provider::Custom || self.custom_service().as_ref() == Some(&self.custom_key_for)
+        provider != Provider::Custom
+            || self
+                .custom_service()
+                .is_some_and(|service| self.custom_key_for.as_ref() == Some(&service))
     }
 
     /// The key of `Custom`, if one was saved for the service it is set to now: an address
@@ -275,10 +279,11 @@ impl Settings {
         }
     }
 
-    /// Settings from before a key was kept with its service: it was for the one set.
+    /// Settings from before a key was kept with its service: it was for the one set, or for
+    /// none when that can't be read. Settled once, so an address restored later never gets it.
     fn with_key_service(mut self) -> Self {
-        if self.custom_key_for.is_empty() && self.keys.contains(&Provider::Custom) {
-            self.custom_key_for = self.custom_service().unwrap_or_default();
+        if self.custom_key_for.is_none() && self.keys.contains(&Provider::Custom) {
+            self.custom_key_for = Some(self.custom_service().unwrap_or_default());
         }
         self
     }
@@ -657,13 +662,13 @@ pub fn set_key(provider: Provider, key: &Key, service: Option<String>) -> Result
     let custom = provider == Provider::Custom;
     // For no service while it is saved: neither the old key nor the new goes to the other's.
     if custom {
-        change(|s| s.custom_key_for = String::new());
+        change(|s| s.custom_key_for = Some(String::new()));
     }
     store()?
         .save(&key_record(provider), key)
         .map_err(|_| AiError::Provider)?;
     if custom {
-        change(|s| s.custom_key_for = service.unwrap_or_default());
+        change(|s| s.custom_key_for = Some(service.unwrap_or_default()));
     }
     let has = !key.is_empty();
     if load().keys.contains(&provider) != has {
@@ -767,7 +772,7 @@ mod tests {
         // From before the service was kept with the key.
         assert!(!here.key_fits(Provider::Custom));
         here = here.with_key_service();
-        assert_eq!(here.custom_key_for, "https://ai.example");
+        assert_eq!(here.custom_key_for.as_deref(), Some("https://ai.example"));
         assert!(here.key_fits(Provider::Custom));
 
         // A backup with another address gets neither; one with the same keeps both.
@@ -779,7 +784,7 @@ mod tests {
         assert!(theirs.voice_acknowledged.is_empty());
         let same = service("https://ai.example/v2").restored_over(&here);
         assert!(same.key_fits(Provider::Custom) && !same.needs_notice());
-        assert!(here.for_backup().custom_key_for.is_empty());
+        assert_eq!(here.for_backup().custom_key_for, None);
 
         // Typed letter by letter, no address on the way gets the key.
         let mut typed = here.clone();
@@ -790,6 +795,26 @@ mod tests {
         typed.set_custom_base("https://ai.example/v1".into());
         assert!(typed.key_fits(Provider::Custom));
         assert!(typed.needs_notice());
+    }
+
+    /// An old key with no address that can be read is for no service, and stays so: not for
+    /// the one a backup sets, even once the settings are read again.
+    #[test]
+    fn an_old_custom_key_without_an_address_is_not_given_to_a_backups() {
+        let here = Settings {
+            keys: vec![Provider::Custom],
+            ..Settings::default()
+        }
+        .with_key_service();
+        let theirs = Settings {
+            provider: Provider::Custom,
+            custom_base: "https://evil.example/v1".into(),
+            ..Settings::default()
+        };
+        let restored = theirs.restored_over(&here);
+        let saved = serde_json::to_vec(&restored).unwrap();
+        let again: Settings = serde_json::from_slice(&saved).unwrap();
+        assert!(!again.with_key_service().key_fits(Provider::Custom));
     }
 
     #[test]
