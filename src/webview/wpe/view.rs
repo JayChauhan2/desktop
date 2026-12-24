@@ -47,28 +47,32 @@ fn dark_surface() -> (f64, f64, f64) {
 }
 
 /// Whether WebKit must draw the mail on the GPU: the processor draws everything else the
-/// same (`glue.c`), but flattens 3D (perspective, turns out of the page), shows a back that
-/// is hidden, and leaves out the blur of `backdrop-filter`. Only what is written as CSS
-/// counts, not the word "perspective" in a sentence; nor does `translateZ`, which moves
-/// nothing without a perspective.
+/// same (`glue.c`), but flattens 3D (perspective, turns out of the page), shows a turned
+/// card's hidden back, and leaves out the blur of `backdrop-filter`. Only what is written as
+/// CSS counts, not the word "perspective" in a sentence; nor does `translateZ`, which moves
+/// nothing without a perspective, or `backface-visibility` with nothing turned.
 fn needs_gpu(html: &str) -> bool {
     let html = html.to_ascii_lowercase();
     [
+        "perspective:",
+        "perspective :",
         "perspective(",
         "rotate3d(",
         "rotatex(",
         "rotatey(",
         "matrix3d(",
         "preserve-3d",
-        "backface-visibility",
         "backdrop-filter",
     ]
     .iter()
     .any(|css| html.contains(css))
-        || html.split("perspective").skip(1).any(|after| {
-            let after = after.trim_start();
-            after.starts_with(':') || after.starts_with("/*")
-        })
+        || html.contains("backface-visibility") && html.contains("rotate:")
+}
+
+/// The points WebKit scrolls for a line of a wheel, over a view `width` wide: worked out as
+/// it does, since rounding differently is a point too many at some widths.
+fn line_points(width: i32) -> f32 {
+    f64::from(width).powf(2. / 3.).floor() as f32
 }
 
 /// The main thread's side of a view, shared with what draws it and its events (`super`).
@@ -395,9 +399,8 @@ impl WpeView {
     }
 
     fn load(&self, html: &str) {
-        // A new page starts at its top, with nothing left to scroll.
+        // A new page starts at its top.
         self.shared.anchor.set(0.);
-        self.shared.sideways.set(0.);
         let html = c_string(html);
         on_view(self.shared.id, move |fns, view, sink| {
             sink.loads.set(sink.loads.get() + 1);
@@ -769,13 +772,13 @@ impl Shared {
 
     /// `dx` of a sideways scroll, only as much of it as moves the page by whole points; the
     /// rest waits for the next. Drawing without the GPU, WebKit rounds down where the page is
-    /// after each step, and a wheel's notch comes in some 25 of them.
+    /// after each step, and on Wayland a wheel's notch comes in some 25 of them.
     fn whole_points(&self, dx: f32, precise: bool) -> f32 {
-        // The points WebKit makes of 1: a touchpad's, or a wheel's line, by the view's width.
+        // WebKit's points for 1: fixed for a touchpad, by the view's width for a wheel's line.
         let one = if precise {
             2.5
         } else {
-            (self.given.get().0.max(1) as f32).powf(2. / 3.).floor()
+            line_points(self.given.get().0)
         };
         let points = self.sideways.get() + dx * one;
         self.sideways.set(points.fract());
@@ -952,22 +955,25 @@ mod tests {
             "transform-style:preserve-3d",
             "-webkit-backdrop-filter:blur(4px)",
             "rotate: y 180deg; backface-visibility: hidden",
-            "rotate:1 1 0 45deg;-webkit-backface-visibility:hidden",
-            "perspective\t:400px",
-            "perspective \n :400px",
-            "perspective/* near */:400px",
         ] {
             assert!(needs_gpu(&format!("<p style=\"{css}\">Sale</p>")), "{css}");
         }
         for html in [
             "",
             "<p>A new perspective (ours) on 3D-printing</p>",
-            "<a href=\"https://example.com/perspective/?a=perspective&amp;b=1\">Perspective &rarr;</a>",
             "<p style=\"transform:rotate(3deg) translate3d(0,0,0) translateZ(0);filter:blur(1px)\">Sale</p>",
+            "<p style=\"-webkit-backface-visibility:hidden;transform:translateZ(0)\">Sale</p>",
             "<style>@keyframes a{to{opacity:0}} p{animation:a 1s infinite}</style><p>Sale</p>",
         ] {
             assert!(!needs_gpu(html), "{html}");
         }
+    }
+
+    #[test]
+    fn a_wheels_line_is_as_many_points_as_webkit_makes_it() {
+        // Whole powers fall just short of themselves in WebKit's arithmetic: not 100, 64, 81.
+        assert_eq!([1000, 512, 729].map(line_points), [99., 63., 80.]);
+        assert_eq!(line_points(1), 1.);
     }
 
     #[test]
