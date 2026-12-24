@@ -1942,7 +1942,6 @@ fn an_account_that_goes_leaves_another_accounts_snoozed() {
 #[test]
 fn an_account_signed_out_leaves_what_another_store_keeps() {
     use nimbra_core::listing::{Row, record};
-    use nimbra_core::snooze::{LIST, Snooze};
     let store = crate::store::Store::temp();
     let row = |id: &str, account: Option<&str>| {
         let mut row = Row::from_summary(Fake::thread(id, &[], 1_000));
@@ -1955,21 +1954,13 @@ fn an_account_signed_out_leaves_what_another_store_keeps() {
         row("c9", Some("left")),
     ];
     store.save(&record(View::Snoozed, None), &rows).unwrap();
-    let snoozes = rows.map(|row| Snooze::new(&row, 1, false));
-    store.save(LIST, &snoozes).unwrap();
-    accounts::forget_mail_in(&store, "gone");
-    let listed: Vec<Row> = store.load(&record(View::Snoozed, None)).unwrap();
-    let listed: Vec<_> = listed.iter().filter_map(|row| row.id.as_deref()).collect();
-    assert_eq!(listed, ["own", "c9"]);
-    let kept: Vec<Snooze> = store.load(LIST).unwrap();
-    let kept: Vec<_> = kept.iter().map(|s| s.thread_id.as_str()).collect();
+    accounts::forget_mail_in(&store, "gone").unwrap();
+    let kept: Vec<Row> = store.load(&record(View::Snoozed, None)).unwrap();
+    let kept: Vec<_> = kept.iter().filter_map(|row| row.id.as_deref()).collect();
     assert_eq!(kept, ["own", "c9"]);
     // Never listed, it still has no record: it loads when it is first opened.
-    assert!(
-        store
-            .load::<Vec<Row>>(&record(View::Reminders, None))
-            .is_none()
-    );
+    let reminders: Option<Vec<Row>> = store.load(&record(View::Reminders, None));
+    assert!(reminders.is_none());
 }
 
 /// The accounts saved as turned off, by id.

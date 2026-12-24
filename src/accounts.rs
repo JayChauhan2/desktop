@@ -2007,9 +2007,14 @@ impl Nimbra {
             forget_previews(&gone);
             for (id, store) in others {
                 // One turned off has no store open: it is opened for this.
-                let open = || crate::store::Store::open_quietly(&id).ok().map(Arc::new);
-                if let Some(store) = store.or_else(open) {
-                    forget_mail_in(&store, &gone);
+                let open = || crate::store::Store::open_quietly(&id).map(Arc::new);
+                let store = store.map_or_else(open, Ok);
+                // One that can't be is passed over: `leave_out_gone` hides what is left in it.
+                if store
+                    .and_then(|store| forget_mail_in(&store, &gone))
+                    .is_err()
+                {
+                    eprintln!("nimbra: could not clear a signed-out account from another's lists");
                 }
             }
         });
@@ -2561,32 +2566,19 @@ fn clear_store(store: &Arc<crate::store::Store>) {
     nimbra_core::mailstore::clear(store);
 }
 
-/// Takes `account`'s mail out of another account's `store`: its Snoozed and Reminders list
-/// every account's, and its snoozes can hold one until its own store opens (`keeper_of`).
-/// Blocking (disk).
-pub(super) fn forget_mail_in(store: &crate::store::Store, account: &str) {
-    // Whether it is done. A record never kept stays so: its list still needs loading.
-    fn keep<T: serde::Serialize + serde::de::DeserializeOwned>(
-        store: &crate::store::Store,
-        record: &str,
-        others: impl Fn(&T) -> bool,
-    ) -> bool {
-        store.load::<Vec<T>>(record).is_none()
-            || store
-                .update(record, |kept: &mut Vec<T>| kept.retain(others))
-                .is_ok()
+/// Takes `account`'s rows out of the Snoozed and Reminders another account's `store` keeps,
+/// which list every account's. Blocking (disk).
+pub(super) fn forget_mail_in(store: &crate::store::Store, account: &str) -> anyhow::Result<()> {
+    for view in [View::Snoozed, View::Reminders] {
+        let record = record(view, false);
+        // One never listed has no record, and still needs loading.
+        if store.load::<Vec<crate::data::Row>>(&record).is_some() {
+            store.update(&record, |rows: &mut Vec<crate::data::Row>| {
+                rows.retain(|row| row.account.as_deref() != Some(account));
+            })?;
+        }
     }
-    let others = |row: &crate::data::Row| row.account.as_deref() != Some(account);
-    let done = [
-        keep(store, nimbra_core::snooze::LIST, |s: &Snooze| {
-            others(&s.mail)
-        }),
-        keep(store, &record(View::Snoozed, false), others),
-        keep(store, &record(View::Reminders, false), others),
-    ];
-    if done.contains(&false) {
-        eprintln!("nimbra: could not take a signed-out account's mail out of another's lists");
-    }
+    Ok(())
 }
 
 /// Reads an account's connection (`Nimbra::reader`). Blocking: the keychain.
