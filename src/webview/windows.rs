@@ -235,8 +235,6 @@ pub struct HtmlView {
     /// This view's mark, for the pages it darkens (`mark`).
     mark: String,
     darkened: Cell<bool>,
-    /// The number of the mail last shown, in its page (`document_with`).
-    mail: Cell<u64>,
     /// Whether the view is on screen (`set_visible`), so Ctrl+C goes to it only then.
     shown: Cell<bool>,
     /// Whether its column has put it in place (`place`). Until then it sits where wry
@@ -336,7 +334,6 @@ impl HtmlView {
             zoom,
             mark,
             darkened: Cell::new(false),
-            mail: Cell::new(0),
             shown: Cell::new(false),
             placed: Cell::new(false),
             click_through: Cell::new(false),
@@ -383,12 +380,9 @@ impl HtmlView {
     /// Loads a mail of `account` (its id; `None` for a page that is not one).
     pub fn show(&self, body: &str, images: bool, account: Option<&str>) {
         self.account.replace(account.map(str::to_string));
-        let mail = self.mail.get() + 1;
-        self.mail.set(mail);
         self.load(&document_with(
             body,
             images,
-            mail,
             &head(&self.mark, self.darkened.get()),
         ));
     }
@@ -418,7 +412,6 @@ impl HtmlView {
                     .load_html(&document_with(
                         &too_large(),
                         false,
-                        self.mail.get(),
                         &head(&self.mark, self.darkened.get()),
                     ))
                     .is_ok()
@@ -578,14 +571,13 @@ impl HtmlView {
     /// the page has worked it out.
     pub fn measure(&self, answer: impl Fn(f32, Option<f32>) + Send + 'static) {
         let zoom = self.zoom.get();
-        let _ = self.view.evaluate_script_with_callback(
-            &super::measure(self.mail.get()),
-            move |result| {
+        let _ = self
+            .view
+            .evaluate_script_with_callback(super::MEASURE, move |result| {
                 if let Some((height, found)) = super::measured(&result, zoom) {
                     answer(height, found);
                 }
-            },
-        );
+            });
     }
 
     /// Whether the keyboard is in the email (it was clicked last), for Ctrl+C.

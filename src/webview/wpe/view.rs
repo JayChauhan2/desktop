@@ -58,8 +58,6 @@ pub(super) struct Shared {
     /// This view's mark, for the pages it darkens (`mark`).
     mark: String,
     darkened: Cell<bool>,
-    /// The number of the mail last shown, in its page (`document_with`).
-    mail: Cell<u64>,
     /// The scale (device pixels a point) and zoom last given.
     scale: Cell<f32>,
     zoom: Cell<f32>,
@@ -280,7 +278,6 @@ impl WpeView {
             account: RefCell::new(None),
             mark,
             darkened: Cell::new(false),
-            mail: Cell::new(0),
             scale: Cell::new(scale),
             zoom: Cell::new(1.),
             given: Cell::new((1, 1)),
@@ -310,12 +307,9 @@ impl WpeView {
     pub fn show(&self, body: &str, images: bool, account: Option<&str>) {
         let s = &self.shared;
         s.account.replace(account.map(str::to_string));
-        let mail = s.mail.get() + 1;
-        s.mail.set(mail);
         self.load(&document_with(
             body,
             images,
-            mail,
             &head(&s.mark, s.darkened.get()),
         ));
     }
@@ -427,8 +421,7 @@ impl WpeView {
     /// page has worked it out.
     pub fn measure(&self, answer: impl Fn(f32, Option<f32>) + Send + 'static) {
         let zoom = self.shared.zoom.get();
-        let script = crate::webview::measure(self.shared.mail.get());
-        self.evaluate(&script, move |result| {
+        self.evaluate(crate::webview::MEASURE, move |result| {
             if let Some((height, found)) =
                 result.and_then(|result| crate::webview::measured(&result, zoom))
             {

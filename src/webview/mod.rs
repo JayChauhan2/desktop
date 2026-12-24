@@ -77,13 +77,12 @@ pub fn zoom_for(size: crate::settings::TextSize) -> f32 {
 /// that still runs past the view (something placed outside the body) is as tall as it
 /// scrolls. An email that makes its page or body as tall as the view (`height:100%`) is
 /// measured at its own height, or it could never get shorter than the view once was.
-/// It answers 0, no height yet, until the page is mail `SHOWN` (`document_with`), read to
-/// its end (its pictures may still be on their way): a new view's empty page has a height
-/// too, and so has the mail shown before.
-/// Run by the app, not the mail; fixed text but for that number (`measure`).
+/// It answers 0, no height yet, until the email's page is there and read to its end (its
+/// pictures may still be on their way): the empty page a new view starts with has a height
+/// too, but not the policy `document` gives every email.
+/// Run by the app, not the mail; fixed text.
 const MEASURE: &str = "(function(){var d=document.documentElement,b=document.body;\
-if(!b||document.readyState=='loading')return 0;\
-var m=d.querySelector('meta[name=nimbra-mail]');if(!m||m.content!='SHOWN')return 0;\
+if(!b||document.readyState=='loading'||!d.querySelector('meta[http-equiv]'))return 0;\
 var e=[d,b],k=['height','min-height'],o=e.map(function(n){\
 return k.map(function(p){return [n.style.getPropertyValue(p),n.style.getPropertyPriority(p)];});});\
 e.forEach(function(n){k.forEach(function(p){n.style.setProperty(p,'auto','important');});});\
@@ -93,11 +92,6 @@ if(d.scrollHeight>window.innerHeight+1)h=Math.max(h,d.scrollHeight);\
 e.forEach(function(n,i){k.forEach(function(p,j){n.style.setProperty(p,o[i][j][0],o[i][j][1]);});});\
 var f=document.getElementById('nimbra-found');\
 return f?Math.ceil(h)+' '+Math.round(f.getBoundingClientRect().top+y):Math.ceil(h);})()";
-
-/// `MEASURE`, for the view's mail number `mail`.
-fn measure(mail: u64) -> String {
-    MEASURE.replacen("SHOWN", &mail.to_string(), 1)
-}
 
 /// The height `MEASURE` answered, in points at `zoom`, and where in it the first word a
 /// search found is (`mail_views::lit_html`), when it has one.
@@ -112,17 +106,15 @@ fn measured(answer: &str, zoom: f32) -> Option<(f32, Option<f32>)> {
     (css.is_finite() && css > 0.).then(|| ((css * zoom).ceil(), found))
 }
 
-/// A page that is no mail a view shows (number 0): what the Mac's starts with.
 #[cfg_attr(any(target_os = "windows", target_os = "linux"), allow(dead_code))]
 pub fn document(body: &str, images: bool) -> String {
-    document_with(body, images, 0, "")
+    document_with(body, images, "")
 }
 
-/// The page of a view's mail number `mail` (from 1), by which `MEASURE` tells it from any
-/// other, with `head` (the platform's own, made by the app) after the defaults and before
-/// the mail. Web addresses the mail writes out as text are links, as in the reader
+/// `document`, with `head` (the platform's own, made by the app) after the defaults and
+/// before the mail. Web addresses the mail writes out as text are links, as in the reader
 /// (`rich::link_bare_urls`). Mail nested too deep to be drawn is brought up (`shallow`).
-fn document_with(body: &str, images: bool, mail: u64, head: &str) -> String {
+fn document_with(body: &str, images: bool, head: &str) -> String {
     let img = if images { "data: https:" } else { "data:" };
     format!(
         "<!doctype html><meta charset=\"utf-8\">\
@@ -130,7 +122,6 @@ fn document_with(body: &str, images: bool, mail: u64, head: &str) -> String {
          script-src 'none'; img-src {img}; font-src data:; style-src 'unsafe-inline'; form-action 'none'; \
          base-uri 'none'\">\
          <meta http-equiv=\"x-dns-prefetch-control\" content=\"off\">\
-         <meta name=\"nimbra-mail\" content=\"{mail}\">\
          <style>{}</style><style>{DEFAULTS}</style>{head}{}",
         geist(),
         without_loading_tags(&nimbra_core::rich::link_bare_urls(&shallow(body)))
@@ -659,18 +650,11 @@ mod tests {
         }
     }
 
-    /// The height of a page that is not the mail shown last would be taken for its own.
+    /// Without it an email would never get a height, nor show.
     #[test]
-    fn only_the_mail_shown_last_is_measured() {
-        // A mail that says it is another comes after our own mark, which is the one read.
-        let mail = "<meta name=\"nimbra-mail\" content=\"8\"><p>Hi</p>";
-        let page = document_with(mail, false, 7, "");
-        let mark = page.find("<meta name=\"nimbra-mail\" content=\"7\">");
-        assert!(mark.is_some_and(|at| at < page.find(mail).unwrap()));
-        assert!(measure(7).contains("'meta[name=nimbra-mail]');if(!m||m.content!='7')return 0;"));
-        assert!(!measure(7).contains("SHOWN"));
-        // Numbers start at 1: the empty page a view starts with is never one.
-        assert!(document("", false).contains("<meta name=\"nimbra-mail\" content=\"0\">"));
+    fn an_emails_page_has_the_policy_its_height_waits_for() {
+        assert!(MEASURE.contains("!d.querySelector('meta[http-equiv]'))return 0;"));
+        assert!(document("", false).contains("<meta http-equiv="));
     }
 
     #[test]
@@ -725,13 +709,13 @@ mod tests {
 
     #[test]
     fn a_platforms_own_head_goes_after_the_defaults_and_before_the_mail() {
-        let page = document_with("<p>hi</p>", false, 1, "<meta name=\"own\">");
+        let page = document_with("<p>hi</p>", false, "<meta name=\"own\">");
         let defaults = page.find(DEFAULTS).unwrap();
         let own = page.find("<meta name=\"own\">").unwrap();
         assert!(defaults < own && own < page.find("<p>hi</p>").unwrap());
         assert_eq!(
             document("<p>hi</p>", false),
-            document_with("<p>hi</p>", false, 0, "")
+            document_with("<p>hi</p>", false, "")
         );
     }
 
