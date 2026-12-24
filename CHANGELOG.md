@@ -37,6 +37,7 @@
 - **A slow mail server no longer says you're offline.** When a server takes too long to answer, Nimbra now says so and names it, and a draft that was not saved gives its reason in your language. Thanks, [kwinchester531](https://github.com/kwinchester531).
 - **An email the server won't move stays in the list.** When the server refused to archive, delete or mark a conversation as spam, it left the inbox for a few minutes though it had never moved, and the error was gone before you could read it. The conversation now stays, and so does the error until you close it. Thanks, [kurrat](https://github.com/kurrat).
 - **Nimbra says why a file window won't open.** When the system's Open or Save window failed to appear, clicking Attach, or a button in Settings that opens one, did nothing. Nimbra now shows the reason. Thanks, [kua8](https://github.com/kua8).
+- **An account you sign out of leaves All inboxes at once.** Its emails could stay in the list, in search results and in their own windows, and still open, though Nimbra had removed them from your computer. The same goes for an account you turn off. A window where you are writing a reply stays open, so nothing you typed is lost.
 
 ## [0.1.85] - 2026-12-24
 

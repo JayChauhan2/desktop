@@ -1804,6 +1804,95 @@ fn removing_another_account_keeps_the_one_shown() {
     assert_eq!(saved_accounts(), [ids[0].clone()]);
 }
 
+/// Three accounts in All inboxes, `w1`, `h1` to `h3` and `c1`: the second's threads first.
+fn three_in_all_inboxes(
+    app: &mut gpui::TestAppContext,
+) -> (
+    OneApp,
+    Vec<String>,
+    Entity<Nimbra>,
+    &mut gpui::VisualTestContext,
+) {
+    let home = server_with("me@home.example", "h1");
+    home.add(Fake::thread("h2", &["INBOX"], 3_000));
+    home.add(Fake::thread("h3", &["INBOX"], 4_000));
+    let servers = [
+        server_with("me@work.example", "w1"),
+        home,
+        server_with("me@club.example", "c1"),
+    ];
+    launched_after(app, &servers, |ids| left_on_all_inboxes(&ids[0]))
+}
+
+/// The list's rows, by thread id.
+fn sorted_rows(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> Vec<String> {
+    let mut listed = rows(nimbra, cx);
+    listed.sort();
+    listed
+}
+
+#[test]
+fn an_account_that_goes_leaves_all_inboxes_at_once_and_for_good() {
+    // Settings › Accounts › Sign out, then its switch, for an account not shown.
+    for off in [false, true] {
+        let mut app = gpui::TestAppContext::single();
+        let (_one, ids, nimbra, cx) = three_in_all_inboxes(&mut app);
+        // Its newest thread done; the next one open, and in a window of its own.
+        open_the_top(cx);
+        cx.simulate_keystrokes("e");
+        cx.run_until_parked();
+        assert_eq!(sorted_rows(&nimbra, cx), ["c1", "h1", "h2", "w1"]);
+        cx.simulate_keystrokes("o");
+        cx.run_until_parked();
+        let window = nimbra
+            .read_with(cx, |n, _| n.message_windows.last().copied())
+            .expect("the thread opens in a window of its own");
+        let gone = ids[1].clone();
+        // Whether a later list had any of its mail, cleared rows included.
+        let back = std::rc::Rc::new(std::cell::Cell::new(false));
+        let _watch = cx.update(|_, cx| {
+            let (back, gone) = (back.clone(), gone.clone());
+            cx.observe(&nimbra, move |nimbra, cx| {
+                let n = nimbra.read(cx);
+                if n.mails.iter().any(|mail| n.account_of(mail) == gone) {
+                    back.set(true);
+                }
+            })
+        });
+        // Its server is being asked: that answer comes after it has gone.
+        nimbra.update(cx, |n, cx| {
+            n.refresh(cx);
+            if off {
+                n.turn_account_off(gone, cx);
+            } else {
+                n.remove_account(gone, cx);
+            }
+        });
+        assert_eq!(sorted_rows(&nimbra, cx), ["c1", "w1"], "off: {off}");
+        let (waits, undoes) = nimbra.read_with(cx, |n, _| (n.reader_waits(), n.can_undo()));
+        assert!(waits, "no other conversation opens in its place");
+        assert!(!undoes, "Undo brings none of it back");
+        cx.run_until_parked();
+        assert_eq!(sorted_rows(&nimbra, cx), ["c1", "w1"], "off: {off}");
+        assert!(!back.get(), "a late answer brings none of it back");
+        assert!(window.read_with(cx, |_, _| ()).is_err());
+    }
+}
+
+#[test]
+fn all_inboxes_left_before_an_account_goes_comes_back_without_it() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) = three_in_all_inboxes(&mut app);
+    nimbra.update(cx, |n, cx| n.switch_account(ids[2].clone(), cx));
+    cx.run_until_parked();
+    nimbra.update(cx, |n, cx| n.remove_account(ids[1].clone(), cx));
+    cx.run_until_parked();
+    // As it was left, before any server answers.
+    nimbra.update(cx, |n, cx| n.switch_account(ids[0].clone(), cx));
+    assert_eq!(nimbra.read_with(cx, |n, _| n.mailbox), View::ALL_INBOXES);
+    assert_eq!(sorted_rows(&nimbra, cx), ["c1", "w1"]);
+}
+
 /// The accounts saved as turned off, by id.
 fn saved_off() -> Vec<String> {
     crate::settings::flush();

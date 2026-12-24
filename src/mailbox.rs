@@ -476,6 +476,7 @@ impl Nimbra {
             );
             // Discarded drafts, until a listing no longer has them.
             self.leave_out_hidden_drafts(view, &shown, mails);
+            self.leave_out_gone(view, mails);
         }
         if let Some(mails) = &known {
             self.cache.insert(view, mails.clone());
@@ -1591,8 +1592,12 @@ impl Nimbra {
             pages.extend(next.map(|next| (id, next)));
         }
         self.set_all_pages(view, pages);
-        // Not a listing, as in `arrived`: a thread asked for opens if it is there now, else
-        // it stays asked for.
+        self.relist_here(late, cx);
+    }
+
+    /// The list on screen again with these rows too, not a listing (as in `arrived`): a
+    /// thread asked for opens if it is there now, else it stays asked for.
+    fn relist_here(&mut self, late: Vec<Mail>, cx: &mut Context<Self>) {
         let pending = self.pending.clone();
         let notice = self.notice.clone();
         let wanted = self.open_when_listed.take();
@@ -1604,6 +1609,57 @@ impl Nimbra {
         {
             self.open_when_listed = Some(wanted);
         }
+    }
+
+    /// Takes the rows of an account signed out or turned off out of the list on screen of
+    /// every account's `mailbox`, and those cleared from it, so Undo brings none back. Its
+    /// conversation open, the reader waits for another to be picked.
+    pub(super) fn unlist(&mut self, account: &str, cx: &mut Context<Self>) {
+        let theirs = |this: &Self, row: usize| {
+            let mail = this.mails.get(row);
+            mail.is_some_and(|mail| this.account_of(mail) == account)
+        };
+        let copied = |mail: &Mail| {
+            let mut copies = mail.duplicates.iter();
+            copies.any(|copy| copy.account.as_deref() == Some(account))
+        };
+        if !self.mailbox.is_every()
+            || !(0..self.mails.len()).any(|row| theirs(self, row) || copied(&self.mails[row]))
+        {
+            return;
+        }
+        for position in (0..self.history.len()).rev() {
+            let row = self.history[position];
+            if theirs(self, row) {
+                self.forget_cleared(position, cx);
+            } else {
+                self.mails[row]
+                    .duplicates
+                    .retain(|copy| copy.account.as_deref() != Some(account));
+            }
+        }
+        if theirs(self, self.selected) {
+            self.reader_idle = true;
+            self.show_list(true, cx);
+        }
+        self.relist_here(Vec::new(), cx);
+        // Nothing left, and the others still to answer: loading, not an empty mailbox.
+        if self.mails.is_empty() && self.fetching() {
+            self.status = Status::Loading;
+        }
+    }
+
+    /// Takes out of every account's `view` the rows of accounts signed out or turned off
+    /// since they were asked for or kept: a late answer brings none back.
+    pub(super) fn leave_out_gone(&self, view: View, mails: &mut Vec<Mail>) {
+        if view.is_every() {
+            mails.retain(|mail| self.is_on(self.account_of(mail)));
+        }
+    }
+
+    /// Whether `account` is here and turned on.
+    fn is_on(&self, account: &str) -> bool {
+        self.settings.on_accounts().any(|on| on.id == account)
     }
 
     /// Whether some of `account`'s mail is listed on screen, in a combined row too.
@@ -3285,8 +3341,13 @@ impl Nimbra {
         let mut fresh = HashSet::new();
         let mut counted = Vec::new();
         let mut refilled = Vec::new();
+        listing.saved.retain(|id, _| self.is_on(id));
         for (id, mut result) in results {
             listing.answered += 1;
+            // Signed out or turned off since it was asked.
+            if !self.is_on(&id) {
+                continue;
+            }
             answering.insert(id.clone());
             if let Ok(((rows, next, _), ..)) = &mut result
                 && self.mailbox == view
