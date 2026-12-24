@@ -14,6 +14,7 @@
 - **A draft can't stop the message editor.** Some HTML quoted in a draft kept the editor from working, or opened the draft empty. Thanks, [corentinclichy](https://github.com/corentinclichy).
 - **Undo of a move puts the email back in the inbox only.** It could stay in the folder as well, on servers without an Archive folder, or go back to a folder it had been in before. Thanks, [kurrat](https://github.com/kurrat).
 - **An assistant's edit keeps the quoted email as it was.** When an assistant changed a reply or forward it had drafted, the quoted email lost its links, formatting and pictures. Thanks, [huwan](https://github.com/huwan).
+- **Emails open faster after a plain-text one.** Opening a plain message shut down what draws formatted emails, so the next one had to start it again. It now stays ready for two minutes. Going back to the email next to the one you're reading also shows it at once, without loading its images again.
 
 ## [0.1.85] - 2026-12-24
 
