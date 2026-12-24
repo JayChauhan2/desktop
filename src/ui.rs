@@ -747,16 +747,37 @@ fn icon_button_of(t: &Theme, glyph: Svg) -> Div {
 }
 
 /// Whether the keyboard moved the focus last (Tab, the arrows), rather than a click: the
-/// focus ring shows only then, as macOS and Windows do. A mouse down turns it off.
-static KEYBOARD_FOCUS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-
+/// focus ring shows only then, as macOS and Windows do. A mouse down turns it off
+/// (`clicks_end_keyboard_focus`). The app draws on one thread.
 pub fn keyboard_focus() -> bool {
-    KEYBOARD_FOCUS.load(std::sync::atomic::Ordering::Relaxed)
+    KEYBOARD_FOCUS.get()
+}
+
+thread_local! {
+    static KEYBOARD_FOCUS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 /// Sets `keyboard_focus`; whether it changed.
 pub fn set_keyboard_focus(on: bool) -> bool {
-    KEYBOARD_FOCUS.swap(on, std::sync::atomic::Ordering::Relaxed) != on
+    KEYBOARD_FOCUS.replace(on) != on
+}
+
+/// In a window's root: a press anywhere in the window puts the focus ring away until a key
+/// moves the focus again. Heard from the window itself, as a sheet drawn over it (`occlude`)
+/// keeps its presses from the root's own `capture_any_mouse_down`.
+pub fn clicks_end_keyboard_focus() -> impl IntoElement {
+    gpui::canvas(
+        |_, _, _| {},
+        |_, _, window, _| {
+            window.on_mouse_event(|_: &gpui::MouseDownEvent, phase, window, _| {
+                if phase == gpui::DispatchPhase::Capture && set_keyboard_focus(false) {
+                    window.refresh();
+                }
+            });
+        },
+    )
+    .absolute()
+    .size_0()
 }
 
 /// Where the keyboard is, on a row or a control with `radius` corners: two points of the

@@ -19,6 +19,7 @@
 
 ### Fixed
 
+- **A click no longer leaves the keyboard's focus ring showing.** After you moved through a sheet such as New label with Tab, clicking in it kept the ring around what you clicked. It now shows only while you use the keyboard.
 - **On Linux, the email you're reading stays in view behind menus and sheets.** Its text disappeared while New Space, New label, the command palette or a question was open.
 - **The messages you have open in a conversation stay open.** After you sent a reply, or when a new message came in, the ones you were reading folded away by themselves.
 - **Reading your last unread email keeps you in Unread.** Opening it switched the list back to All at once and lost your place. It now stays listed until you move on. Thanks, [jacobsilver2](https://github.com/jacobsilver2), for the report.

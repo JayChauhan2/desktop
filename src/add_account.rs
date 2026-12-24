@@ -1431,11 +1431,6 @@ impl Nimbra {
             .p(dp(12.))
             .bg(t.scrim)
             .occlude()
-            .capture_any_mouse_down(cx.listener(|_, _, _, cx| {
-                if crate::ui::set_keyboard_focus(false) {
-                    cx.notify();
-                }
-            }))
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, _, _, cx| this.close_account_sheet(cx)),

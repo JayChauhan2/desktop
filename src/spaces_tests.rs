@@ -444,6 +444,29 @@ fn a_new_space_is_made_from_the_keyboard_alone() {
     });
 }
 
+/// The focus ring is the keyboard's: a click in the sheet, which covers the window, puts it
+/// away until a key moves the focus again.
+#[test]
+fn a_click_in_the_new_space_sheet_shows_no_focus_ring() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx, _, _) = launched_in_spaces(&mut app);
+    nimbra.update(cx, |n, cx| n.open_space_sheet(None, cx));
+    frames(cx, 2);
+    cx.simulate_keystrokes("tab");
+    frames(cx, 1);
+    assert!(crate::ui::keyboard_focus());
+    let row = cx.debug_bounds("space-sheet-account-0").expect("a row");
+    cx.simulate_click(row.center(), gpui::Modifiers::none());
+    frames(cx, 1);
+    assert!(!crate::ui::keyboard_focus());
+    nimbra.read_with(cx, |n, _| {
+        let sheet = n.space_sheet.as_ref().expect("the sheet");
+        assert_eq!(sheet.accounts, [ids[0].clone()], "the click ticked it");
+    });
+    cx.simulate_keystrokes("down");
+    assert!(crate::ui::keyboard_focus());
+}
+
 #[test]
 fn new_space_takes_the_keyboard_and_creates_with_the_accounts_ticked() {
     let mut app = gpui::TestAppContext::single();

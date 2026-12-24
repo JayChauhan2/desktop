@@ -541,6 +541,7 @@ impl Nimbra {
                     let id = account.id.clone();
                     div()
                         .id(("space-sheet-account", n))
+                        .debug_selector(move || format!("space-sheet-account-{n}"))
                         .role(gpui::Role::CheckBox)
                         .aria_label(account.shown_name().to_string())
                         // The Space it is in now, as the row says.

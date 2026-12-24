@@ -6134,12 +6134,7 @@ impl Nimbra {
                 }
                 this.notify_reader(cx);
             }))
-            // A click puts the reader's focus ring away until a key moves the keys again.
-            .capture_any_mouse_down(|_, window, _| {
-                if crate::ui::set_keyboard_focus(false) {
-                    window.refresh();
-                }
-            })
+            .child(crate::ui::clicks_end_keyboard_focus())
             .on_action(cx.listener(|this, _: &OpenSidebarRow, _, cx| {
                 if this.space_band_cursor().is_some() && !this.palette {
                     // In the Space switcher: the next Space.

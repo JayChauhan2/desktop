@@ -1119,11 +1119,7 @@ impl Render for MessageWindow {
                     }
                 }),
             )
-            .capture_any_mouse_down(|_, window, _| {
-                if crate::ui::set_keyboard_focus(false) {
-                    window.refresh();
-                }
-            })
+            .child(crate::ui::clicks_end_keyboard_focus())
             .capture_action(cx.listener(|this, _: &Dismiss, window, cx| {
                 if this.stops.has_focus(window) {
                     window.focus(&this.focus, cx);

@@ -1643,12 +1643,7 @@ impl Render for SettingsWindow {
             // Its last pixels at a fractional scale (`ui::backdrop`).
             .children(crate::ui::backdrop(t.surface))
             .key_context("Settings")
-            // A click puts the focus ring away until a key moves the focus again.
-            .capture_any_mouse_down(cx.listener(|_, _, _, cx| {
-                if crate::ui::set_keyboard_focus(false) {
-                    cx.notify();
-                }
-            }))
+            .child(crate::ui::clicks_end_keyboard_focus())
             .on_action(
                 cx.listener(|this, _: &FocusNext, window, cx| this.tab_on(false, window, cx)),
             )
