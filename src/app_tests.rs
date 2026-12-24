@@ -131,6 +131,23 @@ pub(super) fn as_microsoft(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestCon
     })
 }
 
+/// Makes the account shown Gmail's with an app password (over IMAP, its servers Gmail's),
+/// still connected to the server in memory it was launched on. Its id.
+pub(super) fn as_gmail_imap(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> String {
+    nimbra.update(cx, |nimbra, cx| {
+        let id = nimbra.account_id.clone();
+        let entry = nimbra
+            .settings
+            .accounts
+            .iter_mut()
+            .find(|a| a.id == id)
+            .expect("the account shown");
+        entry.servers = Some(crate::servers::gmail(&entry.email));
+        nimbra.save_settings(cx);
+        id
+    })
+}
+
 /// The app launched with an account for each of `servers`, as an earlier run saved them:
 /// accounts of their own servers (IMAP), each with its sign-in saved, the first shown. Their
 /// ids, in that order.
