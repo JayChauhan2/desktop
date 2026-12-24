@@ -2447,7 +2447,19 @@ impl Nimbra {
                     t.sidebar,
                     self.sidebar_scroll.clone(),
                 ))
-            })
+            });
+        // The desktop picture on both fades too (`wallpaper_windows`).
+        #[cfg(target_os = "windows")]
+        let page = {
+            use crate::erase::Edge;
+            let glass = |edge| {
+                let scroll = self.sidebar_scroll.clone();
+                crate::wallpaper_windows::fade(edge, SIDEBAR_FADE, SIDEBAR_CLEAR, scroll)
+            };
+            page.children(glass(Edge::Top))
+                .when(self.band_shown(), |d| d.children(glass(Edge::Bottom)))
+        };
+        let page = page
             .child(crate::scrollbars::bar(t, &self.sidebar_scroll))
             .into_any_element();
         (page, cursor)
@@ -2938,6 +2950,15 @@ impl Nimbra {
                 )
             });
 
+        // On Windows the app draws the desktop picture itself, over the sidebar's colour.
+        #[cfg(target_os = "windows")]
+        let glass = {
+            let inset = self.sidebar_place(0.).map_or(0., |place| place.inset);
+            crate::wallpaper_windows::sidebar(inset, FLOAT_RADIUS * inset / FLOAT_INSET)
+        };
+        #[cfg(not(target_os = "windows"))]
+        let glass = None::<gpui::Div>;
+
         div()
             .flex()
             .flex_col()
@@ -2953,6 +2974,7 @@ impl Nimbra {
                 t.border
             })
             .when(!floating, |d| d.bg(t.sidebar))
+            .children(glass)
             // Its own text colour (custom colours can give the sidebar one).
             .text_color(t.text)
             // Space for the native traffic lights; dragging here moves the window.

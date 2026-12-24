@@ -227,7 +227,7 @@ fn thinned(material: f32, added: f32, opacity: f32) -> f32 {
 }
 
 /// How much of what is under the fade is hidden, `at` of the way down it: eased at both ends.
-fn covered(at: f32) -> f32 {
+pub fn covered(at: f32) -> f32 {
     let at = at.clamp(0., 1.);
     1. - at * at * (3. - 2. * at)
 }

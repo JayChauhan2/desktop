@@ -5,6 +5,7 @@
 ### New
 
 - **A see-through sidebar on Linux.** The desktop now shows softly blurred through the sidebar, as on the Mac. It needs a Wayland desktop that blurs behind windows, such as KDE Plasma, GNOME 51, Hyprland, niri or COSMIC. On X11, with the desktop's blur turned off or with increased contrast, the sidebar stays solid.
+- **A see-through sidebar on Windows.** Your desktop picture now shows softly blurred through the sidebar, as on the Mac, and stays in place as you move the window. It follows the picture when you change it, on each monitor. With Windows' Transparency effects turned off, or with a contrast theme or increased contrast, the sidebar stays solid.
 
 ## [0.1.84] - 2026-12-24
 

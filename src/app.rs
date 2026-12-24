@@ -5732,6 +5732,11 @@ impl Nimbra {
                     this.refit_zoom(cx);
                 }
                 this.display = display;
+                // The desktop picture stays where it is on screen (`wallpaper_windows`).
+                #[cfg(target_os = "windows")]
+                if !crate::display_prefs::opaque_sidebar() {
+                    this.notify_sidebar(cx);
+                }
             }));
         }
         // Its panes, as views of their own (`panes.rs`): before anything below asks for a
