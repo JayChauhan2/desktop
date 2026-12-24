@@ -89,8 +89,8 @@ impl Cover {
     }
 }
 
-/// A message to show: its key (`message_key`) and its HTML. A message's HTML never
-/// changes under its key, so it is only read when the view is made or its look changes.
+/// A message to show: its key (`message_key`) and its HTML, read when the view is made, its
+/// look changes or it opens: only a draft's changes under its key (`outdated`).
 pub struct Wanted<'a> {
     pub key: String,
     pub html: &'a str,
@@ -139,6 +139,21 @@ impl Wanted<'_> {
         };
         page == Some(look) || (self.ahead && !self.open && page == Some(with_images))
     }
+
+    /// Whether it opens now (`open`: it was already) and the view kept of it shows other
+    /// HTML (`content`, a `content_of`): a draft saved again, here or in another app, may
+    /// keep its Message-ID, and so its key.
+    fn outdated(&self, open: bool, content: u64) -> bool {
+        self.open && !open && content_of(self.html) != content
+    }
+}
+
+/// Tells an email's HTML from another's without keeping it (`Slot::content`).
+fn content_of(html: &str) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    html.hash(&mut hasher);
+    hasher.finish()
 }
 
 pub enum Event {
@@ -297,6 +312,8 @@ pub struct Slot {
     /// The column's width as last placed, shared by the window's views.
     column: Rc<Cell<f32>>,
     page: Cell<Option<Look>>,
+    /// The HTML its page was loaded from (`content_of`).
+    content: Cell<u64>,
     /// Its email has quoted history to leave out.
     has_history: Cell<bool>,
     /// Its page's process went too often (`RESTARTS`): it is not made again by itself.
@@ -719,6 +736,14 @@ impl MailViews {
         if !wanted.is_empty() {
             self.resting = None;
         }
+        // A view kept of a draft's old text goes: it opens in a new one, which shows once it
+        // has the new text.
+        for want in &wanted {
+            let kept = self.slots.get(&want.key);
+            if kept.is_some_and(|slot| want.outdated(slot.open.get(), slot.content.get())) {
+                self.forget(&want.key);
+            }
+        }
         // The link under the pointer goes with its email: when that one is opened again, the
         // pointer may be elsewhere.
         let slots = &self.slots;
@@ -835,6 +860,7 @@ impl MailViews {
                         dropped: self.dropped.clone(),
                         column: self.column.clone(),
                         page: Cell::new(None),
+                        content: Cell::new(0),
                         has_history: Cell::new(false),
                         gave_up: Cell::new(false),
                         found: Cell::new(None),
@@ -880,6 +906,7 @@ impl MailViews {
                     Some(own.unwrap_or(account)),
                 );
                 slot.page.set(Some(look));
+                slot.content.set(content_of(html));
             } else if ahead {
                 // Pictures are for the conversation on screen only.
                 slot.drop_snapshot();
@@ -1831,6 +1858,28 @@ mod tests {
         };
         assert!(!want(false, true).does(Some(with), dark));
         assert!(!want(false, true).does(None, without));
+    }
+
+    #[test]
+    fn a_draft_saved_again_does_not_open_in_the_view_of_its_old_text() {
+        let want = |html, open| Wanted {
+            key: "k".into(),
+            html,
+            open,
+            latest: true,
+            account: None,
+            history: false,
+            images: false,
+            light: false,
+            ahead: !open,
+        };
+        let old = content_of("<p>Old</p>");
+        // Opened again, from beside the open one or after a plain mail.
+        assert!(want("<p>New</p>", true).outdated(false, old));
+        assert!(!want("<p>Old</p>", true).outdated(false, old));
+        // Not looked at again at every frame, nor while hidden.
+        assert!(!want("<p>New</p>", true).outdated(true, old));
+        assert!(!want("<p>New</p>", false).outdated(false, old));
     }
 
     #[test]
