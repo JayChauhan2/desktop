@@ -82,6 +82,8 @@ pub(super) struct Shared {
     pub(super) loaded: Box<dyn Fn()>,
     pub(super) ended: Box<dyn Fn()>,
     pub(super) hovered: Box<dyn Fn(Option<String>)>,
+    /// Told of a press of the main button in the email.
+    told_pressed: Box<dyn Fn()>,
     /// The account of the mail shown, for the `mailto:` links in it.
     pub(super) account: RefCell<Option<String>>,
     /// This view's mark, for the pages it darkens (`mark`).
@@ -266,8 +268,7 @@ impl WpeView {
         loaded: impl Fn() + 'static,
         ended: impl Fn() + 'static,
         hovered: impl Fn(Option<String>) + 'static,
-        // The app draws the page: its window's own presses reach the app.
-        _pressed: impl Fn() + 'static,
+        pressed: impl Fn() + 'static,
     ) -> Option<Self> {
         if !super::installed() {
             return None;
@@ -308,6 +309,7 @@ impl WpeView {
             loaded: Box::new(loaded),
             ended: Box::new(ended),
             hovered: Box::new(hovered),
+            told_pressed: Box::new(pressed),
             account: RefCell::new(None),
             mark,
             darkened: Cell::new(false),
@@ -483,6 +485,12 @@ impl WpeView {
     /// itself, in step with everything else.
     pub fn snapshot(&self, _per_point: f32, answer: impl Fn(Option<Vec<u8>>) + 'static) {
         answer(None);
+    }
+
+    /// Where the pointer is in `window`, while the main button pressed in the email is down.
+    pub fn held_at(&self, window: &gpui::Window) -> Option<gpui::Point<Pixels>> {
+        let held = self.shared.pressed.get() & button_bit(button(MouseButton::Left)) != 0;
+        held.then(|| window.mouse_position())
     }
 
     /// Runs one of the app's own fixed scripts in the page (`LINKS`, `mark_link`); `answer`
@@ -671,6 +679,9 @@ impl WpeView {
             }
             let button = button(event.button);
             s.pressed.set(s.pressed.get() | button_bit(button));
+            if event.button == MouseButton::Left {
+                (s.told_pressed)();
+            }
             if event.button == MouseButton::Right {
                 s.right_click.set(event.position);
             }

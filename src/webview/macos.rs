@@ -403,6 +403,25 @@ impl HtmlView {
         }
     }
 
+    /// Where the pointer is in `window`, while a button is held down. Asked of AppKit: a
+    /// press in the page is WebKit's, and GPUI is not told of its moves.
+    pub fn held_at(&self, window: &gpui::Window) -> Option<gpui::Point<gpui::Pixels>> {
+        use objc2::msg_send;
+        if !crate::blur::mouse_down() {
+            return None;
+        }
+        let ns_window = crate::appkit::ns_window(window)?;
+        // SAFETY: main thread; a live NSWindow, which only says where the pointer is.
+        let at: crate::appkit::NSPoint =
+            unsafe { msg_send![ns_window, mouseLocationOutsideOfEventStream] };
+        // From the window's bottom-left corner; GPUI's points are from its top-left.
+        let height = window.viewport_size().height;
+        Some(gpui::point(
+            gpui::px(at.x as f32),
+            height - gpui::px(at.y as f32),
+        ))
+    }
+
     /// Runs one of the app's own fixed scripts in the page (`LINKS`, `mark_link`); `answer`
     /// gets what it returns. Never a script made from the mail.
     pub fn run_script(&self, script: &str, answer: impl Fn(String) + Send + 'static) {

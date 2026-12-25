@@ -173,8 +173,9 @@ pub enum Event {
     Link(u64, Option<String>),
     /// Where that view's links are, for the keyboard (`Slot::links`).
     Links(u64, Vec<crate::webview::PageLink>),
-    /// A click in that view's email began: the reader lets go of what it picked.
-    Pressed,
+    /// A click in that view's email began: the reader lets go of what it picked, and the
+    /// email's own selection may be dragged from there (`MailViews::follow_press`).
+    Pressed(u64),
     /// No email has been shown for `REST`.
     Rested,
 }
@@ -276,6 +277,9 @@ pub struct Slot {
     width: Cell<f32>,
     /// Whether it has been placed in a column (`HtmlView::place`) at least once.
     placed: Cell<bool>,
+    /// Where it was last placed and what of it showed (window points), for the pointer
+    /// held in it (`Held`).
+    last: Cell<Option<(crate::webview::Bounds, crate::webview::Bounds)>>,
     /// The latest message's: it does not open to its height, it is there.
     latest: Cell<bool>,
     /// When it was made, for how long its page's process has lived (`STEADY_LIFE`).
@@ -516,6 +520,7 @@ impl Slot {
     /// its height again.
     pub fn place(&self, full: (f32, f32, f32, f32), clip: (f32, f32, f32, f32)) {
         self.view.place(full, clip);
+        self.last.set(Some((full, clip)));
         self.placed.set(true);
         self.column.set(full.2);
         if (self.width.replace(full.2) - full.2).abs() > 0.5 {
@@ -651,6 +656,90 @@ pub struct MailViews {
     /// Where the app's notices sit over the emails (design points), cut out of every open
     /// one (`set_notches`).
     notches: Vec<(f32, f32, f32, f32)>,
+    /// The view a press has just begun in, until it is followed (`follow_press`).
+    pressed: Option<u64>,
+    /// Counts the presses followed: a newer one ends the frames of the one before.
+    press: Rc<Cell<u64>>,
+    /// When an email's selection last scrolled its conversation (`selecting`).
+    selected: Rc<Cell<Option<std::time::Instant>>>,
+}
+
+/// The button held down in an email (`MailViews::follow_press`): with text being selected
+/// and the pointer at the top or bottom of the conversation, that scrolls and the selection
+/// goes on to what comes into view, whether the pointer moves or not.
+struct Held {
+    slot: Rc<Slot>,
+    scroll: gpui::ScrollHandle,
+    /// From the first frame, which says where the pointer is.
+    drag: Option<crate::edge_scroll::TextDrag>,
+    /// The last frame scrolled: the selection is still to be taken on.
+    scrolled: bool,
+    /// Its page has said that text is being selected (`webview::SELECTING`), and when it was
+    /// last asked.
+    selecting: Arc<std::sync::atomic::AtomicBool>,
+    asked: Option<std::time::Instant>,
+    /// `MailViews::press`, and this one's count.
+    press: (Rc<Cell<u64>>, u64),
+    selected: Rc<Cell<Option<std::time::Instant>>>,
+}
+
+impl Held {
+    /// Its frames, until it is over. They draw nothing but where the conversation scrolls.
+    fn follow(mut self, window: &gpui::Window) {
+        window.on_next_frame(move |window, _| {
+            if self.frame(window) {
+                self.follow(window);
+            }
+        });
+    }
+
+    /// One frame: whether the button is still down in the email.
+    fn frame(&mut self, window: &mut gpui::Window) -> bool {
+        use std::sync::atomic::Ordering::Relaxed;
+        /// How often the page is asked, while the pointer is at an edge.
+        const ASK_EVERY: std::time::Duration = std::time::Duration::from_millis(50);
+        if self.press.0.get() != self.press.1 || !self.slot.open.get() {
+            return false;
+        }
+        let at = self.slot.view.held_at(window);
+        // Where the last step brought the email, now that it is drawn there.
+        if std::mem::take(&mut self.scrolled)
+            && let (Some(at), Some((full, clip))) = (at, self.slot.last.get())
+        {
+            let at = (f32::from(at.x), f32::from(at.y));
+            let (x, y) = crate::webview::held_point(at, full, clip, self.slot.zoom.get());
+            self.slot
+                .view
+                .run_script(&crate::webview::select_to(x, y), |_| {});
+        }
+        let Some(at) = at else {
+            return false;
+        };
+        let zoom = crate::ui::zoom();
+        let drag = self
+            .drag
+            .get_or_insert_with(|| crate::edge_scroll::TextDrag::from(at.y));
+        if self.selecting.load(Relaxed) {
+            if drag.step(&self.scroll, at.y, zoom) != gpui::px(0.) {
+                self.selected.set(Some(std::time::Instant::now()));
+                self.scrolled = true;
+                window.refresh();
+            }
+        } else if drag.scrolls(&self.scroll, at.y, zoom)
+            && self.asked.is_none_or(|asked| asked.elapsed() >= ASK_EVERY)
+        {
+            self.asked = Some(std::time::Instant::now());
+            let selecting = self.selecting.clone();
+            // Handed back as it is, or quoted.
+            let heard = move |answer: String| {
+                if answer.trim_matches(['"', ' ']) == "1" {
+                    selecting.store(true, Relaxed);
+                }
+            };
+            self.slot.view.run_script(crate::webview::SELECTING, heard);
+        }
+        true
+    }
 }
 
 impl Drop for Slot {
@@ -707,6 +796,9 @@ impl MailViews {
                 lit: Vec::new(),
                 peek: Peek::default(),
                 notches: Vec::new(),
+                pressed: None,
+                press: Rc::default(),
+                selected: Rc::default(),
             },
             events,
         )
@@ -844,7 +936,7 @@ impl MailViews {
                             let _ = hovered.unbounded_send(Event::Link(id, link));
                         },
                         move || {
-                            let _ = pressed.unbounded_send(Event::Pressed);
+                            let _ = pressed.unbounded_send(Event::Pressed(id));
                         },
                     ) else {
                         return false;
@@ -856,6 +948,7 @@ impl MailViews {
                         opening: Cell::new(None),
                         width: Cell::new(0.),
                         placed: Cell::new(false),
+                        last: Cell::new(None),
                         latest: Cell::new(latest),
                         made: std::time::Instant::now(),
                         waited_since: Cell::new(std::time::Instant::now()),
@@ -1098,8 +1191,12 @@ impl MailViews {
     /// Takes an event in; true when a height changed, so the column is laid out again.
     pub fn handle(&mut self, event: Event) -> bool {
         match event {
-            // The reader's own, not the views' (`Nimbra::clear_reader_selection`).
-            Event::Pressed => false,
+            // Followed from the next frame, which has the window. (What the reader picked is
+            // its own to let go of: `Nimbra::clear_reader_selection`.)
+            Event::Pressed(id) => {
+                self.pressed = Some(id);
+                true
+            }
             Event::Rested => {
                 // Not when an email was shown meanwhile.
                 if self.resting.is_some() {
@@ -1221,6 +1318,42 @@ impl MailViews {
                 (old - height).abs() > 0.5
             }
         }
+    }
+
+    /// Each frame: a press that has begun in an email since the last is followed until it is
+    /// let go. An email is as tall as its page, so selecting text in it, its web view has
+    /// nothing to scroll at the edge of the pane: the conversation (`scroll`) scrolls
+    /// instead (`Held`).
+    pub fn follow_press(&mut self, scroll: &gpui::ScrollHandle, window: &mut gpui::Window) {
+        let Some(id) = self.pressed.take() else {
+            return;
+        };
+        let Some(slot) = self.slots.values().find(|slot| slot.id == id) else {
+            return;
+        };
+        let turn = self.press.get().wrapping_add(1);
+        self.press.set(turn);
+        slot.view.run_script(crate::webview::HELD, |_| {});
+        Held {
+            slot: slot.clone(),
+            scroll: scroll.clone(),
+            drag: None,
+            scrolled: false,
+            selecting: Arc::default(),
+            asked: None,
+            press: (self.press.clone(), turn),
+            selected: self.selected.clone(),
+        }
+        .follow(window);
+    }
+
+    /// Whether an email's selection is scrolling its conversation, or did a moment ago: its
+    /// view stays, where another scroll has its picture stand in (`Scrolled::moving`),
+    /// which has no selection to see grow. Until that scroll is over too.
+    pub fn selecting(&self) -> bool {
+        self.selected
+            .get()
+            .is_some_and(|at| at.elapsed() < Scrolled::STILL_AFTER * 2)
     }
 
     /// Asks the shown emails that have no height yet for one, each frame, so they show as

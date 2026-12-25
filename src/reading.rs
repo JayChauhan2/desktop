@@ -1428,6 +1428,7 @@ impl Nimbra {
         }
         // An email shows once its text is laid out, without waiting for its images.
         self.mail_views.measure_waiting();
+        self.mail_views.follow_press(&self.reader_scroll, window);
         // Pictures of the open emails, for while the conversation moves (`email_frame`).
         self.reader_scrolled.note(self.reader_scroll.offset());
         if self.reader_scrolled.scrolling() {
@@ -3176,7 +3177,7 @@ impl Nimbra {
             widest,
             lead: self.pane_lead(),
             fold_lead: &self.fold_lead,
-            scrolling: self.reader_scrolled.moving(),
+            scrolling: self.reader_scrolled.moving() && !self.mail_views.selecting(),
             to_latest: (&self.reader_scroll, &self.reader_to_latest),
         };
         // A reply to an earlier message is written under it, in the conversation, its
@@ -3301,7 +3302,11 @@ impl Nimbra {
             .h_full()
             .bg(t.surface)
             .relative()
-            .child(self.selection_watch(self.reader_layouts.clone(), cx))
+            .child(self.selection_watch(
+                self.reader_layouts.clone(),
+                self.reader_scroll.clone(),
+                cx,
+            ))
             // While a panel slides, the email keeps one width and the extra is cut off here.
             .overflow_hidden()
             // Toolbar

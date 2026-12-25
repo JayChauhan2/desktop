@@ -3157,7 +3157,7 @@ fn an_account_left_offline_keeps_its_changes_listed_until_they_go_out() {
 }
 
 /// The window's next frames: each is drawn, and what it asked for with it.
-fn frames(cx: &mut gpui::VisualTestContext, n: usize) {
+pub(super) fn frames(cx: &mut gpui::VisualTestContext, n: usize) {
     for _ in 0..n {
         std::thread::sleep(Duration::from_millis(4));
         cx.update(|window, cx| window.simulate_next_frame(cx));

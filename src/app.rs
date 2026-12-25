@@ -1766,6 +1766,9 @@ pub struct Nimbra {
     conversion_pending: bool,
     /// Text selected in the reader.
     reader_selection: Option<ReaderSelection>,
+    /// That selection being dragged, and whether its frames are running, which scroll the
+    /// conversation at its edges (`selection::scroll_at_edge`).
+    reader_drag: (crate::edge_scroll::TextDrag, bool),
     /// The reader's text blocks as last drawn, to find the one under the pointer while
     /// selecting.
     reader_layouts: std::rc::Rc<std::cell::RefCell<Vec<(usize, gpui::TextLayout)>>>,
@@ -2701,6 +2704,7 @@ impl Nimbra {
             account_sheet: None,
             conversion_pending: false,
             reader_selection: None,
+            reader_drag: Default::default(),
             reader_layouts: Default::default(),
             link_peek: None,
             menu_window: None,
@@ -3085,7 +3089,7 @@ impl Nimbra {
             while let Some(event) = events.next().await {
                 let changed = this
                     .update(cx, |this, cx| {
-                        if matches!(event, crate::mail_views::Event::Pressed) {
+                        if matches!(event, crate::mail_views::Event::Pressed(_)) {
                             this.clear_reader_selection(cx);
                         }
                         this.mail_views.handle(event)

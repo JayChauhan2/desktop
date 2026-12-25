@@ -18,6 +18,7 @@
 
 ### Fixed
 
+- **Selecting text scrolls the email.** Dragging a selection to the top or bottom edge of a conversation stopped there. It now scrolls on for as long as you hold the mouse button, faster the closer you are to the edge, and selects what comes into view.
 - **Unsubscribe works for lists that showed an error page.** Many lists, TikTok's among them, only take the request from a mail app. Nimbra now asks such a list directly, without opening a page, and the button then says Unsubscribed. If the list says no, the next click opens its page. Thanks, [corentinclichy](https://github.com/corentinclichy).
 - **An API key goes only to the service it was saved for.** With Another service in Settings › AI, the saved key was sent to any address typed after it, or set by a restored settings backup. It now stays with its own service, Settings says which one that is, and Nimbra asks again before mail goes to another. Thanks, [corentinclichy](https://github.com/corentinclichy).
 - **An email full of blank lines no longer freezes Nimbra.** One made of nothing else could stop the window for a minute or more, even when only the email next to it was open. Thanks, [corentinclichy](https://github.com/corentinclichy).

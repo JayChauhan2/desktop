@@ -102,7 +102,7 @@ impl MessageWindow {
             while let Some(event) = events.next().await {
                 let changed = this
                     .update(cx, |this, cx| {
-                        if matches!(event, crate::mail_views::Event::Pressed) {
+                        if matches!(event, crate::mail_views::Event::Pressed(_)) {
                             this.owner.update(cx, |n, cx| n.clear_reader_selection(cx));
                         }
                         this.mail_views.handle(event)
@@ -713,6 +713,7 @@ impl Render for MessageWindow {
         }
         // Each email shows once its text is laid out, without waiting for its images.
         self.mail_views.measure_waiting();
+        self.mail_views.follow_press(&self.scroll, window);
         // Pictures of the open emails, for while the conversation moves (`email_frame`).
         self.scrolled.note(self.scroll.offset());
         if self.scrolled.scrolling() {
@@ -991,7 +992,7 @@ impl Render for MessageWindow {
                 widest,
                 lead: 0.,
                 fold_lead: &self.fold_lead,
-                scrolling: self.scrolled.moving(),
+                scrolling: self.scrolled.moving() && !self.mail_views.selecting(),
                 to_latest: (&self.scroll, &self.to_latest),
                 stops: &self.stops,
             };
@@ -1106,7 +1107,7 @@ impl Render for MessageWindow {
         }
         // Dragging to select follows the pointer over the whole window.
         let watch = self.owner.update(cx, |n, cx| {
-            n.selection_watch(self.layouts.clone(), cx)
+            n.selection_watch(self.layouts.clone(), self.scroll.clone(), cx)
                 .into_any_element()
         });
         // The notice over this window, said from here: its pop-up never has the focus
