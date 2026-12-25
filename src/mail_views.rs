@@ -236,13 +236,6 @@ pub struct FirstLook {
 }
 
 impl Kept {
-    /// Whether it is of an email of `account`, by the id its key starts with.
-    pub fn is_of(&self, account: &str) -> bool {
-        self.key
-            .split_once(':')
-            .is_some_and(|(id, _)| id == account)
-    }
-
     /// Its picture, read into what GPUI draws. Blocking: off the main thread.
     pub fn read(self) -> Option<FirstLook> {
         use base64::Engine as _;
