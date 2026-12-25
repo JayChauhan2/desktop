@@ -203,7 +203,7 @@ fn installed() -> bool {
 
 /// The menu a right-click in an email opens, by the window it is in (`set_menu_handler`).
 type MenuHandler = Box<dyn Fn(EmailMenu, &mut gpui::App)>;
-type MenuKeys = Box<dyn Fn(Option<&gpui::Keystroke>, &gpui::Window, &mut gpui::App) -> bool>;
+type MenuKeys = Box<dyn Fn(&gpui::Window, &gpui::App) -> bool>;
 
 thread_local! {
     static MENU: RefCell<Option<MenuHandler>> = RefCell::default();
@@ -215,16 +215,13 @@ pub fn set_menu_handler(handler: impl Fn(EmailMenu, &mut gpui::App) + 'static) {
     MENU.with(|menu| menu.replace(Some(Box::new(handler))));
 }
 
-/// Who says whether an open menu has the keys pressed in a window, and is told the one
-/// pressed: the app.
-pub fn set_menu_keys(
-    open: impl Fn(Option<&gpui::Keystroke>, &gpui::Window, &mut gpui::App) -> bool + 'static,
-) {
+/// Who says whether an open menu has the keys pressed in a window: the app.
+pub fn set_menu_keys(open: impl Fn(&gpui::Window, &gpui::App) -> bool + 'static) {
     MENU_KEYS.with(|keys| keys.replace(Some(Box::new(open))));
 }
 
-fn menu_has_keys(key: Option<&gpui::Keystroke>, window: &gpui::Window, cx: &mut gpui::App) -> bool {
-    MENU_KEYS.with_borrow(|open| open.as_ref().is_some_and(|open| open(key, window, cx)))
+fn menu_has_keys(window: &gpui::Window, cx: &gpui::App) -> bool {
+    MENU_KEYS.with_borrow(|open| open.as_ref().is_some_and(|open| open(window, cx)))
 }
 
 fn handle(batch: Vec<Event>, cx: &mut gpui::App) {

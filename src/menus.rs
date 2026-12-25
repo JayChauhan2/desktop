@@ -3705,13 +3705,18 @@ impl Nimbra {
     }
 
     /// Whether an open menu has the keys pressed in `window`: one drawn there (a Space's or
-    /// Home's, in the main one), or a pop-up that takes those of every window.
+    /// Home's, in the main one), or a pop-up that takes those of every window. A Space
+    /// deleted in Settings leaves its menu set, with nothing drawn (`space_menu_view`).
     #[cfg(target_os = "linux")]
     pub(super) fn menu_has_keys(&self, window: &Window, cx: &App) -> bool {
         let main = matches!(window.root::<Nimbra>(), Some(Some(_)));
+        let space = self
+            .space_menu
+            .as_ref()
+            .is_some_and(|menu| self.settings.spaces.iter().any(|s| s.id == menu.id));
         crate::popup::has_keys(cx)
             || !self.inline_menu_in(window.window_handle()).is_empty()
-            || main && (self.space_menu.is_some() || self.home_menu.is_some())
+            || main && (space || self.home_menu.is_some())
     }
 
     /// Actions is the menu open.

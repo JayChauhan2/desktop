@@ -356,9 +356,9 @@ impl WpeEditor {
                 return;
             };
             let keystroke = &event.keystroke;
-            // An open menu's: its own interceptor hears it even so. Left to the window, a
-            // letter would run a shortcut (A: Reply all).
-            if super::menu_has_keys(Some(keystroke), window, cx) {
+            // An open menu's, which hears it even so. Left to the window, a letter would run
+            // a shortcut (A: Reply all).
+            if super::menu_has_keys(window, cx) {
                 cx.stop_propagation();
                 return;
             }
@@ -862,7 +862,7 @@ impl gpui::InputHandler for Input {
     ) {
         let composing = self.0.preedit.take().is_some();
         if !text.is_empty() {
-            if composing || !super::menu_has_keys(None, window, cx) {
+            if composing || !super::menu_has_keys(window, cx) {
                 self.0.commit(text);
             }
         } else if composing {
@@ -884,7 +884,7 @@ impl gpui::InputHandler for Input {
             }
             return;
         }
-        if self.0.preedit.borrow().is_none() && super::menu_has_keys(None, window, cx) {
+        if self.0.preedit.borrow().is_none() && super::menu_has_keys(window, cx) {
             return;
         }
         let (cursor, chars) = preedit_cursor(text, selected);
