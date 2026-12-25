@@ -2006,6 +2006,23 @@ fn an_account_signed_out_leaves_what_another_store_keeps() {
     assert!(reminders.is_none());
 }
 
+#[test]
+fn a_signed_out_accounts_picture_leaves_another_accounts_store() {
+    use crate::mail_views::{KEPT_LOOK, Kept};
+    let store = crate::store::Store::temp();
+    // The picture of the open email is kept with the account shown, whichever it is from.
+    for (of, stays) in [("gone", false), ("left", true)] {
+        let look = serde_json::json!({
+            "key": format!("{of}:t1<m@x>"), "width": 2.0, "height": 40.0, "zoom": 1.0,
+            "images": true, "dark": false, "darkened": false, "png": "",
+        });
+        store.save(KEPT_LOOK, &look).unwrap();
+        accounts::forget_mail_in(&store, "gone").unwrap();
+        let kept = store.load::<Kept>(KEPT_LOOK);
+        assert_eq!(kept.is_some(), stays, "{of}");
+    }
+}
+
 /// The accounts saved as turned off, by id.
 fn saved_off() -> Vec<String> {
     crate::settings::flush();

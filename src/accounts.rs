@@ -5,6 +5,7 @@
 
 use super::*;
 use crate::imap_mail::Credential;
+use crate::mail_views::{KEPT_LOOK, Kept};
 use crate::settings::{AccountRef, CategoryStyle};
 
 // How an account with its own servers signs in, from the keychain: the engine's.
@@ -2567,7 +2568,8 @@ fn clear_store(store: &Arc<crate::store::Store>) {
 }
 
 /// Takes `account`'s mail out of what another account's `store` keeps: the rows of its Snoozed
-/// and Reminders, which list every account's, and messages to send later. Blocking (disk).
+/// and Reminders, which list every account's, messages to send later, and the picture of the
+/// email open last. Blocking (disk).
 pub(super) fn forget_mail_in(store: &crate::store::Store, account: &str) -> anyhow::Result<()> {
     for view in [View::Snoozed, View::Reminders] {
         // After any save on its way. A list never kept stays nothing: it still needs loading.
@@ -2581,6 +2583,9 @@ pub(super) fn forget_mail_in(store: &crate::store::Store, account: &str) -> anyh
     // By account: another's draft can have the same id.
     store.update("scheduled", |list: &mut Vec<Scheduled>| {
         list.retain(|item| item.account.as_deref() != Some(account));
+    })?;
+    store.update(KEPT_LOOK, |look: &mut Option<Kept>| {
+        look.take_if(|look| look.is_of(account));
     })?;
     Ok(())
 }
