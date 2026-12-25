@@ -41,6 +41,8 @@
 - **A window you just opened shows its latest change on X11.** On Linux with X11 or XWayland, a new window could stay one step behind until something else in it changed. In Settings, for example, the row that says whether Nimbra is your default mail app could be empty.
 - **Emails open faster after a plain-text one.** Opening a plain message shut down what draws formatted emails, so the next one had to start it again. It now stays ready for two minutes. Going back to the email next to the one you're reading also shows it at once, without loading its images again.
 - **A link's address goes away with its email.** Archiving an email with the pointer on a link could leave that link's address showing over the next one.
+- **A wide email opens at its left edge again.** Coming back to one you had scrolled sideways could show it where you had left it, with the start of each line cut off.
+- **The mouse wheel works right after you type on Linux.** Over a message you were writing, it did nothing until you moved the pointer. The same went for scrolling a wide email sideways after moving to it with J or K.
 
 ## [0.1.85] - 2026-12-24
 

@@ -535,6 +535,15 @@ impl Slot {
         }
     }
 
+    /// Its conversation is left. A page wider than the column scrolls sideways by itself:
+    /// it goes back to its left edge, where it opens again.
+    fn leave(&self) {
+        if self.open.replace(false) {
+            self.view
+                .run_script("window.scrollTo(0,window.scrollY)", |_| {});
+        }
+    }
+
     /// Its height asked for early, before its page has finished loading (its images): the
     /// text is laid out long before, so it shows then, and grows when the images come.
     /// Too small an answer is the page not there yet, and is not taken.
@@ -773,7 +782,7 @@ impl MailViews {
         });
         for key in gone {
             if let Some(slot) = self.slots.get(&key) {
-                slot.open.set(false);
+                slot.leave();
                 slot.view.set_visible(false);
                 // Pictures are for the conversation on screen only (they are large).
                 slot.drop_snapshot();
@@ -890,6 +899,9 @@ impl MailViews {
                     slot
                 }
             };
+            if ahead && !open {
+                slot.leave();
+            }
             // Loaded ahead, it has no height while its pictures are on their way: the reader
             // waits for it only from now.
             if !slot.open.replace(open) && open && slot.height.get() <= 0. {

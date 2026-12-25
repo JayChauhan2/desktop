@@ -720,7 +720,7 @@ impl WpeView {
         // Sideways only: up and down is the conversation's, which the event goes on to.
         let (s, over) = (self.shared.clone(), hitbox);
         window.on_mouse_event(move |event: &ScrollEvent, phase, window, cx| {
-            if phase != DispatchPhase::Bubble || !over.is_hovered(window) {
+            if phase != DispatchPhase::Bubble || !over.should_handle_scroll(window) {
                 return;
             }
             let (dx, dy, precise) = match event.delta {
