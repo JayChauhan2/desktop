@@ -4577,6 +4577,10 @@ impl Nimbra {
         cx.defer(move |cx| {
             host.update(cx, |_, window, cx| {
                 this.update(cx, |n, cx| {
+                    // The row's menu closed meanwhile: nothing opens beside it.
+                    if !n.menu_open() {
+                        return;
+                    }
                     n.sub_at = Some((left, left + width, row_top));
                     n.sub_keys = keys;
                     n.targets_for = Some(rows);

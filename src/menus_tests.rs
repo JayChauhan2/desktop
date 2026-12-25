@@ -280,6 +280,22 @@ fn move_to_a_label_takes_every_picked_thread_there_and_out_of_the_inbox() {
     assert_eq!(rows(&nimbra, cx), ["t2*"]);
 }
 
+/// A row's menu closed as Move to was about to open beside it: left open alone, it would
+/// take the keys of a message being written with nothing on screen.
+#[test]
+fn a_submenu_does_not_open_once_its_menu_has_closed() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, inbox());
+    right_click(&nimbra, cx, 2);
+    nimbra.update(cx, |n, cx| {
+        let move_to = n.row_actions.iter().position(|a| *a == RowAction::MoveTo);
+        n.row_sub(move_to.expect("the row menu offers it"), false, cx);
+        n.close_menu_window(cx);
+    });
+    cx.run_until_parked();
+    assert!(nimbra.read_with(cx, |n, _| n.sub_menu().is_none()));
+}
+
 #[test]
 fn undo_of_a_move_to_a_label_takes_it_out_of_the_labels_mailbox_too() {
     let fake = inbox();
