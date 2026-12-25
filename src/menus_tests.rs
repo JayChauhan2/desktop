@@ -94,6 +94,32 @@ fn escape_closes_a_menu_and_nothing_is_done() {
     assert!(asked_of(&work, "w1").is_empty());
 }
 
+/// What the message editor goes by to leave an open menu its keys.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_menu_has_the_keys_of_its_window_while_it_is_open() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let other = cx.cx.add_window(|_, _| gpui::Empty);
+    let has_keys = |cx: &mut VisualTestContext| {
+        let here = cx.update(|window, cx| nimbra.read(cx).menu_has_keys(window, cx));
+        let there = other.update(cx, |_, window, cx| {
+            nimbra.read(cx).menu_has_keys(window, cx)
+        });
+        (here, there.unwrap())
+    };
+    assert_eq!(has_keys(cx), (false, false));
+    let menu = right_click(&nimbra, cx, 0);
+    assert_eq!(has_keys(cx), (true, false));
+    keys(menu, cx, "escape");
+    assert_eq!(has_keys(cx), (false, false));
+    // Home's, as a Space's: neither is a `MenuPopup`.
+    nimbra.update(cx, |n, cx| n.open_home_menu((40., 80.), cx));
+    assert_eq!(has_keys(cx), (true, false));
+    nimbra.update(cx, |n, cx| n.close_home_menu(cx));
+    assert_eq!(has_keys(cx), (false, false));
+}
+
 #[test]
 fn a_rows_menu_finds_the_mail_with_its_subject() {
     let mut app = gpui::TestAppContext::single();

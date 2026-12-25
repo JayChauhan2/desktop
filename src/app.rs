@@ -3104,6 +3104,22 @@ impl Nimbra {
                     nimbra.update(cx, |n, cx| n.open_email_menu(menu, window, cx))
                 });
             });
+            // An open menu's keys never reach the message being written.
+            let nimbra = cx.weak_entity();
+            crate::webview::wpe::set_menu_keys(move |key, window, cx| {
+                let Some(nimbra) = nimbra.upgrade() else {
+                    return false;
+                };
+                let open = nimbra.read(cx).menu_has_keys(window, cx);
+                // A Space's and Home's hear their keys from the window, which doesn't get
+                // this one.
+                if let Some(key) = key.filter(|_| open) {
+                    nimbra.update(cx, |n, cx| {
+                        n.space_menu_key(key, cx) || n.home_menu_key(key, cx)
+                    });
+                }
+                open
+            });
         }
         // NIMBRA_SCREEN=draft opens a sample draft in the composer (screenshots).
         if screen == "draft" {

@@ -3704,6 +3704,16 @@ impl Nimbra {
         self.menu_window.is_some() || self.menu_inline.is_some()
     }
 
+    /// Whether an open menu has the keys pressed in `window`: one drawn there (a Space's or
+    /// Home's, in the main one), or a pop-up that takes those of every window.
+    #[cfg(target_os = "linux")]
+    pub(super) fn menu_has_keys(&self, window: &Window, cx: &App) -> bool {
+        let main = matches!(window.root::<Nimbra>(), Some(Some(_)));
+        crate::popup::has_keys(cx)
+            || !self.inline_menu_in(window.window_handle()).is_empty()
+            || main && (self.space_menu.is_some() || self.home_menu.is_some())
+    }
+
     /// Actions is the menu open.
     pub(super) fn queue_open(&self, cx: &App) -> bool {
         let shown = match (&self.menu_window, &self.menu_inline) {
