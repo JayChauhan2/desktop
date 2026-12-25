@@ -82,6 +82,7 @@ mod outgoing;
 
 #[path = "scheduled_view.rs"]
 mod scheduled_view;
+use outgoing::Unreached;
 use scheduled_view::{SCHEDULED_LABEL, scheduled_row};
 
 #[path = "menus.rs"]
@@ -1092,6 +1093,9 @@ pub struct Nimbra {
     /// it: read again from each store after every change to it (`refresh_away`). Only
     /// shown: what is sent is decided by the store itself (`catch_up_away`).
     away_queue: HashMap<String, queue::Waiting>,
+    /// Why what waits for an account could not go out, as last heard (`heard_why`): what
+    /// the pill says. None until a try has failed, as right after launch.
+    unreached: HashMap<String, Unreached>,
     /// Whether each account's saved Inbox is empty, as last saved here.
     inboxes_saved_empty: HashMap<String, bool>,
     /// Reads of the keychain on their way for the account shown.
@@ -2347,6 +2351,7 @@ impl Nimbra {
             check_failures: 0,
             away_waiting: HashSet::new(),
             away_queue: HashMap::new(),
+            unreached: HashMap::new(),
             inboxes_saved_empty: HashMap::new(),
             keychain: Underway::default(),
             keychain_slow: false,
@@ -2950,12 +2955,15 @@ impl Nimbra {
         }
         if screen == "offline" {
             this.offline = true;
+            this.unreached
+                .insert(this.account_id.clone(), Unreached::Offline);
         }
         // NIMBRA_SCREEN=queue: the action queue as the design has it, Actions open;
-        // queue-offline, offline with what waits; queue-detail, on the move's threads
+        // queue-offline, offline with what waits; queue-slow, the same on a slow server; queue-detail, on the move's threads
         // (screenshots).
         if screen.starts_with("queue") {
-            let offline = screen == "queue-offline";
+            let slow = screen == "queue-slow";
+            let offline = slow || screen == "queue-offline";
             this.jobs = queue::Jobs::sample(offline);
             if screen == "queue-detail" {
                 this.jobs.open = this.jobs.first();
@@ -2965,6 +2973,11 @@ impl Nimbra {
             if offline {
                 this.offline = true;
                 this.outbox.changes = queue::Jobs::sample_waiting();
+                let why = match slow {
+                    true => Unreached::Slow("Gmail".into()),
+                    false => Unreached::Offline,
+                };
+                this.unreached.insert(this.account_id.clone(), why);
             } else {
                 // Moving on as a server's answers would, a few threads at a time.
                 cx.spawn(async move |this, cx| {
@@ -4456,6 +4469,7 @@ impl Nimbra {
             if self.mails.is_empty() && !matches!(self.status, Status::Ready) {
                 self.status = Status::Failed(error_text(&error).into());
             }
+            self.heard_why(&self.account_id.clone(), &error);
             self.went_offline(cx);
             cx.notify();
             return;

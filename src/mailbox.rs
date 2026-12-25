@@ -4849,18 +4849,25 @@ impl Nimbra {
 
     /// Puts changes that could not go out in their account's offline queue, to be made once
     /// the connection is back. Whether it has a queue to keep them in.
-    fn keep_for_later(
+    pub(super) fn keep_for_later(
         &mut self,
         account: &str,
         changes: Vec<(String, outbox::Action)>,
+        error: Option<&anyhow::Error>,
         cx: &mut Context<Self>,
     ) -> bool {
+        if let Some(error) = error {
+            self.heard_why(account, error);
+        }
         if account == self.account_id {
             self.outbox.changes.extend(changes);
             self.save_outbox();
             self.went_offline(cx);
         } else if self.queue_away(account, changes, cx) {
-            self.notice = Some(t!("app-mailbox-account-offline"));
+            self.notice = Some(match self.unreached.get(account) {
+                Some(Unreached::Slow(_)) => t!("sidebar-waiting-detail"),
+                _ => t!("app-mailbox-account-offline"),
+            });
             cx.notify();
         } else {
             return false;
@@ -4887,7 +4894,7 @@ impl Nimbra {
         } else {
             self.away_waiting.contains(account)
         };
-        if waits && self.keep_for_later(account, made.clone(), cx) {
+        if waits && self.keep_for_later(account, made.clone(), None, cx) {
             return None;
         }
         Some(Going {
@@ -4906,7 +4913,7 @@ impl Nimbra {
         cx: &mut Context<Self>,
     ) -> bool {
         let offline = error.is_some_and(|error| error.is::<mail::Offline>());
-        let kept = offline && self.keep_for_later(&going.account, going.made.clone(), cx);
+        let kept = offline && self.keep_for_later(&going.account, going.made.clone(), error, cx);
         if let Some(store) = &going.store {
             outbox::settled(store, going.made);
         }
@@ -4963,7 +4970,7 @@ impl Nimbra {
         let kept = if waiting.is_empty() {
             shown || self.other_stores.contains_key(&account)
         } else {
-            self.keep_for_later(&account, waiting, cx)
+            self.keep_for_later(&account, waiting, result.as_ref().err(), cx)
         };
         // A move's label, before its action may go (`queue::Jobs::prune`).
         let move_label = job

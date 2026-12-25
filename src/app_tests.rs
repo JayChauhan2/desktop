@@ -801,6 +801,55 @@ fn offline_a_message_waits_and_goes_once_the_server_answers_again() {
 }
 
 #[test]
+fn a_slow_server_is_not_called_offline_in_the_pill() {
+    let fake = Fake::new("me@example.com");
+    fake.add(Fake::thread("t1", &["INBOX"], 1_000));
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    let change = || {
+        vec![(
+            "t1".to_string(),
+            crate::outbox::Action::from(mail::Change::Star),
+        )]
+    };
+    let slow = anyhow::Error::new(mail::Offline).context(mail::NoAnswer {
+        host: "imap.gmail.com".into(),
+    });
+    nimbra.update(cx, |n, cx| {
+        let account = n.account_id.clone();
+        // Nothing heard yet, as right after launch: only what waits.
+        assert!(n.keep_for_later(&account, change(), None, cx));
+        assert_eq!(
+            n.queue_pill(),
+            Some(queue::Pill::Waiting("1 action waiting".into()))
+        );
+        assert!(n.queue_rows().why.is_empty());
+        // The server took too long.
+        assert!(n.keep_for_later(&account, change(), Some(&slow), cx));
+        assert_eq!(
+            n.queue_pill(),
+            Some(queue::Pill::Waiting(
+                "Gmail is slow to respond · 2 actions waiting".into()
+            ))
+        );
+        assert_eq!(n.queue_rows().why, "Gmail is slow to respond");
+        // Then the network went.
+        n.heard_why(&account, &mail::Offline.into());
+        assert_eq!(
+            n.queue_pill(),
+            Some(queue::Pill::Offline("Offline · 2 actions waiting".into()))
+        );
+    });
+    // It answers: nothing waits, and nothing is said.
+    wait(cx, crate::outbox::RETRY_EVERY);
+    nimbra.read_with(cx, |n, _| {
+        assert!(!n.offline);
+        assert!(n.unreached.is_empty());
+        assert_eq!(n.queue_pill(), None);
+    });
+}
+
+#[test]
 fn actions_open_on_what_waited_closes_once_back_online() {
     let fake = Fake::new("me@example.com");
     let mut app = gpui::TestAppContext::single();
