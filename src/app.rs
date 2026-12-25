@@ -121,6 +121,9 @@ pub(crate) use prefetch::start as prefetch;
 // A rate limit before anything loaded, and a new account's first download.
 #[path = "first_sync.rs"]
 mod first_sync;
+// Accounts whose servers have stopped answering, and when that is said.
+#[path = "reached.rs"]
+mod reached;
 // Settings › Diagnostics: a report to copy or send to support.
 #[path = "diagnostics.rs"]
 mod diagnostics;
@@ -223,6 +226,9 @@ mod place_tests;
 #[cfg(test)]
 #[path = "pull_tests.rs"]
 mod pull_tests;
+#[cfg(test)]
+#[path = "reached_tests.rs"]
+mod reached_tests;
 #[cfg(test)]
 #[path = "reader_keys_tests.rs"]
 mod reader_keys_tests;
@@ -440,6 +446,10 @@ pub enum NoticeAction {
     ChooseSent(String),
     /// Brings back a conversation's note just deleted.
     RestoreNote(ThreadKey, crate::notes::Note),
+    /// Checks for mail again (accounts whose servers did not answer).
+    CheckAgain,
+    /// Signs in again to this account, which is not the one shown.
+    SignInAgain(String),
 }
 
 impl NoticeAction {
@@ -447,7 +457,10 @@ impl NoticeAction {
     pub fn label(&self) -> SharedString {
         match self {
             NoticeAction::ViewScheduled => t!("app-notice-view"),
-            NoticeAction::SignInToSend(_) => t!("settings-account-sign-in-again"),
+            NoticeAction::SignInToSend(_) | NoticeAction::SignInAgain(_) => {
+                t!("settings-account-sign-in-again")
+            }
+            NoticeAction::CheckAgain => t!("app-status-try-again"),
             NoticeAction::ChooseSent(_) => t!("sending-choose-sent"),
             NoticeAction::RestoreNote(..) => t!("actions-menu-undo"),
         }
@@ -1087,6 +1100,8 @@ pub struct Nimbra {
     page_failures: u32,
     /// Background checks in a row the server asked to slow down (`check_failed`).
     check_failures: u32,
+    /// Which accounts have stopped answering (`reached`).
+    reached: reached::Reached,
     /// The accounts not shown that have changes waiting for a connection.
     away_waiting: HashSet<String>,
     /// What waits in their offline queues, as Actions lists it and the Offline pill counts
@@ -2349,6 +2364,7 @@ impl Nimbra {
             sample_fill: None,
             page_failures: 0,
             check_failures: 0,
+            reached: reached::Reached::default(),
             away_waiting: HashSet::new(),
             away_queue: HashMap::new(),
             unreached: HashMap::new(),

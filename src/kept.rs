@@ -1004,11 +1004,17 @@ impl Nimbra {
         }
         if quiet_failure(busy) {
             eprintln!("nimbra: the server asked to slow down; checking again next time");
+            self.reached.asked = false;
             self.sync_owed = true;
             cx.notify();
             return;
         }
         self.check_failures = 0;
+        if self.quiet_check(&error, cx) {
+            cx.notify();
+            return;
+        }
+        self.reached.asked = false;
         self.fail(error, cx);
     }
 
@@ -1372,6 +1378,8 @@ impl Nimbra {
                         let from = this.next_pages.get(&view);
                         let next = with_rows_below(&mut rows, next, this.listed_rows(), from);
                         this.check_failures = 0;
+                        this.check_passed();
+                        this.answered(&this.account_id.clone());
                         this.checked.insert(this.record_for(view), asked);
                         this.paged.insert(view);
                         if !this.writes.any() {

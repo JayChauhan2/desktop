@@ -18,6 +18,7 @@
 
 ### Fixed
 
+- **A check that fails once no longer shows a warning.** A slow connection, or a computer that just woke, could show "2 accounts could not be checked". Nimbra now tries again by itself, and tells you only when an account has not answered for five minutes: which one, when it was last updated, and a Try again button. The message goes away once the account answers. When you reload yourself, or an account needs signing in again, you are told right away.
 - **An assistant's answer to encrypted mail stays encrypted.** A reply or forward drafted by a connected assistant quoted the decrypted text, and was saved to the mail server, and could be sent, without encryption. It is now encrypted the way the message came, as when you answer it yourself. Thanks, [kwinchester531](https://github.com/kwinchester531).
 - **An invitation with an impossible date no longer closes Nimbra.** Opening an email with a calendar event dated hundreds of thousands of years away could end the app. Such an event is now left out. Thanks, [kwinchester531](https://github.com/kwinchester531).
 - **Images wait in mail encrypted with S/MIME.** S/MIME can't show that an encrypted email was changed on its way, and a changed one could send its text to someone else through an image. Remote images in such conversations now wait for Load images, except from senders whose images you always load, when the email passed its sender check. Thanks, [kwinchester531](https://github.com/kwinchester531).
