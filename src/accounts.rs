@@ -87,6 +87,22 @@ impl BrowserLogin {
     }
 }
 
+/// A list of every account's mail as it is on screen, with its Undo (`Nimbra::every_list`).
+struct EveryList {
+    mailbox: View,
+    mails: Vec<Mail>,
+    done: Vec<bool>,
+    selected: usize,
+    reader_idle: bool,
+    scroll: gpui::Point<gpui::Pixels>,
+    history: Vec<usize>,
+    history_groups: Vec<usize>,
+    removed_by: HashMap<ThreadKey, mail::Change>,
+    removed_duplicates: HashMap<ThreadKey, Vec<super::RemovedDuplicate>>,
+    moved: HashMap<ThreadKey, String>,
+    left_folder: HashMap<ThreadKey, String>,
+}
+
 impl Nimbra {
     /// Opens Google's consent page in the browser and waits for it in the background. For
     /// an account with its own servers, asks for its password again instead, and for a
@@ -431,6 +447,49 @@ impl Nimbra {
                 self.connect(false, cx);
             }
         }
+    }
+
+    /// Every account's mailbox on screen, to stay open as the account shown (`leaving`) goes:
+    /// `None` in another, or without two of the Space's accounts left to list there.
+    fn every_list(&self, leaving: &str) -> Option<EveryList> {
+        let others = self.settings.space_accounts().filter(|a| a.id != leaving);
+        if !self.mailbox.is_every() || self.status != Status::Ready || others.count() < 2 {
+            return None;
+        }
+        Some(EveryList {
+            mailbox: self.mailbox,
+            mails: self.mails.clone(),
+            done: self.done.clone(),
+            selected: self.selected,
+            reader_idle: self.reader_idle,
+            scroll: self.list_scroll.offset(),
+            history: self.history.clone(),
+            history_groups: self.history_groups.clone(),
+            removed_by: self.removed_by.clone(),
+            removed_duplicates: self.removed_duplicates.clone(),
+            moved: self.moved.clone(),
+            left_folder: self.left_folder.clone(),
+        })
+    }
+
+    /// Puts it back once another account is shown (`switch_account`), with its Undo. The next
+    /// check brings it up to date.
+    fn put_back_every(&mut self, list: EveryList, cx: &mut Context<Self>) {
+        self.mailbox = list.mailbox;
+        self.mails = list.mails;
+        self.done = list.done;
+        self.selected = list.selected;
+        self.reader_idle = list.reader_idle;
+        self.list_scroll.set_offset(list.scroll);
+        self.history = list.history;
+        self.history_groups = list.history_groups;
+        self.removed_by = list.removed_by;
+        self.removed_duplicates = list.removed_duplicates;
+        self.moved = list.moved;
+        self.left_folder = list.left_folder;
+        self.loaded();
+        self.load_selected(cx);
+        self.refresh(cx);
     }
 
     /// Keeps how the account shown is left (`LeftView`), as another is about to be shown.
@@ -2103,11 +2162,15 @@ impl Nimbra {
         // The one shown is left first, as for any other, so what it has still to do goes
         // to its store and waits there until it is on again.
         if account == self.account_id {
+            let every = self.every_list(&account);
             self.switch_account(next, cx);
             if account == self.account_id {
                 return;
             }
             self.follow_shown_space(cx);
+            if let Some(every) = every {
+                self.put_back_every(every, cx);
+            }
         }
         if !nimbra_core::accounts::turn_off(&mut self.settings, &account) {
             return;
@@ -2214,7 +2277,8 @@ impl Nimbra {
             .take_if(|wanted| wanted.account == account);
         self.close_raw_source(cx);
         self.close_windows_of(account, cx);
-        if account != self.account_id {
+        // The list of the account shown goes with it, but every account's stays.
+        if account != self.account_id || self.mailbox.is_every() {
             self.unlist(account, cx);
         }
         // What a cleared row still needs of them has its own key by now (`hand_over`).
@@ -2281,8 +2345,12 @@ impl Nimbra {
             .next()
             .map(|a| a.id.clone());
         if let Some(next) = next {
+            let every = self.every_list(&account);
             self.switch_account(next, cx);
             self.follow_shown_space(cx);
+            if let Some(every) = every {
+                self.put_back_every(every, cx);
+            }
             // Said until the user moves on: the other account's list arriving keeps it.
             self.tell(t!("accounts-signed-out-other"));
             return;

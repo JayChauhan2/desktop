@@ -1036,6 +1036,7 @@ impl Nimbra {
     pub(super) fn finish_before_quit(&mut self, cx: &mut Context<Self>) {
         let deadline = std::time::Instant::now() + QUIT_WAIT;
         let mut leaving = self.leaving(cx);
+        let listed = self.discard_listed_now();
         // Scheduled already: the entry each has now, and the time of the one its save here
         // makes, which no other has: a millisecond or so later.
         let waiting = self.waiting(true);
@@ -1051,7 +1052,7 @@ impl Nimbra {
         });
         let rescheduled: Vec<_> = rescheduled.collect();
         let written = crate::store::flush(std::time::Instant::now());
-        if !leaving.is_empty() || !written || self.changing.any() {
+        if !leaving.is_empty() || listed.is_some() || !written || self.changing.any() {
             // Nothing on screen can answer while this waits: off the screen now, not when
             // the main thread is free again (`hide_now`). Not in tests: their platform has no
             // hiding, and a test whose writes were still going out would stop there.
@@ -1067,7 +1068,13 @@ impl Nimbra {
             std::thread::sleep(Duration::from_millis(20));
         }
         if !leaving.is_empty() {
+            let discarded = self.discarded_threads(&leaving);
             leaving.finish(deadline);
+            self.recheck_discarded(discarded);
+        }
+        let left = || deadline.saturating_duration_since(std::time::Instant::now());
+        while let Some(Ok(account)) = listed.as_ref().map(|listed| listed.recv_timeout(left())) {
+            self.keep_tally(&account);
         }
         // The entry each had goes once its new one is there: not when its save did not work, nor
         // when the draft kept its id, as Gmail's do, and the new one took its place.
@@ -1087,6 +1094,23 @@ impl Nimbra {
         if !crate::store::flush(deadline.max(at_least)) {
             eprintln!("nimbra: some of the mail store may not be saved");
         }
+    }
+
+    /// The discarded drafts that quitting deletes, each with the threads the kept mail may
+    /// have it in: a save can put it in another one, and the store hears of that later.
+    fn discarded_threads(&self, leaving: &Leaving) -> Vec<(Arc<Job>, Vec<String>)> {
+        leaving
+            .unfinished
+            .iter()
+            .filter(|item| item.job.stage() == Stage::Discarded)
+            .filter_map(|item| {
+                let mut parked = self.parked.iter().map(|(_, composer)| composer);
+                let composer = parked.find(|c| Some(c.serial) == item.job.composer)?;
+                let past = composer.past_threads.iter().cloned();
+                let threads = past.chain(composer.draft_thread()).collect();
+                Some((item.job.clone(), threads))
+            })
+            .collect()
     }
 
     /// Whether an account is still signed in here: nothing is written down for one that is

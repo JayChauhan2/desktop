@@ -568,6 +568,18 @@ pub(super) fn more_of_every(
     first_error
 }
 
+/// Checks a thread again in the kept mail, now that a draft of it is deleted. Whether Drafts
+/// lists it no more: another draft in its conversation keeps it there.
+fn draft_gone(client: &mail::Client, db: &MailStore, thread: &str) -> bool {
+    match mailstore::recheck(client, db, thread) {
+        Ok(row) => !row.is_some_and(|row| row.labels.iter().any(|label| label == "DRAFT")),
+        Err(_) => {
+            eprintln!("nimbra: a discarded draft could not be checked again");
+            false
+        }
+    }
+}
+
 impl Nimbra {
     /// An account's kept mail, once its database is open.
     pub(super) fn db_of(&self, account: &str) -> Option<Arc<MailStore>> {
@@ -1258,6 +1270,86 @@ impl Nimbra {
             }
         })
         .detach();
+    }
+
+    /// Quitting ends the time to undo of drafts deleted in Drafts (`discard_listed`): they are
+    /// deleted now, each on a thread of its own. Says the account of each that is gone, for
+    /// its count; ends once all were tried. `None` with none to delete. One that could not be
+    /// deleted, offline say, stays in Drafts.
+    pub(super) fn discard_listed_now(&mut self) -> Option<std::sync::mpsc::Receiver<String>> {
+        let discarding = std::mem::take(&mut self.discarding);
+        if discarding.is_empty() {
+            return None;
+        }
+        let (gone, deleted) = std::sync::mpsc::channel();
+        for (row, account) in discarding {
+            let Some(client) = self.client_for(Some(&account)) else {
+                continue;
+            };
+            let db = self.db_of(&account);
+            let scheduled: Vec<_> = (self.waiting(true).into_iter())
+                .filter(|w| w.account == account)
+                .filter_map(|w| Some((self.store_of(&w.keeper)?, w.item.draft_id)))
+                .collect();
+            let gone = gone.clone();
+            std::thread::spawn(move || {
+                let thread = mail::thread_of_row(&row);
+                let Ok(draft) = client.draft_for_thread(thread) else {
+                    eprintln!("nimbra: a draft deleted just before quitting was not found");
+                    return;
+                };
+                // Off the schedule first, whatever the server says, as in `discard_listed`.
+                for (keeper, id) in scheduled.iter().filter(|(_, id)| *id == draft.id) {
+                    crate::scheduled::remove(keeper, id).ok();
+                }
+                match client.delete_draft(&draft.id) {
+                    Err(error) if !mail::is_gone(&error) && !error.is::<mail::DraftGone>() => {
+                        eprintln!("nimbra: a draft deleted just before quitting is still there");
+                    }
+                    _ => {
+                        if db.is_some_and(|db| draft_gone(&*client, &db, thread)) {
+                            gone.send(account).ok();
+                        }
+                    }
+                }
+            });
+        }
+        Some(deleted)
+    }
+
+    /// Quitting deleted these discarded drafts (`discarded_threads`): their threads in the
+    /// kept mail are checked again (`mailstore::recheck`), as the next launch opens on it and
+    /// would list them in Drafts until the server answers. Not of one whose delete did not go
+    /// through: it is still there, and deleted later (`Stage::Discarded`).
+    pub(super) fn recheck_discarded(&mut self, discarded: Vec<(Arc<Job>, Vec<String>)>) {
+        let (gone, left_drafts) = std::sync::mpsc::channel();
+        for (job, threads) in discarded {
+            let client = self.client_for(Some(&job.account));
+            let (Some(client), Some(db)) = (client, self.db_of(&job.account)) else {
+                continue;
+            };
+            if job.stage() != Stage::Over {
+                continue;
+            }
+            let gone = gone.clone();
+            std::thread::spawn(move || {
+                for thread in threads {
+                    if !matches!(db.thread(&thread), Ok(Some(_))) {
+                        continue;
+                    }
+                    if draft_gone(&*client, &db, &thread) {
+                        gone.send(job.account.clone()).ok();
+                    }
+                }
+            });
+        }
+        drop(gone);
+        let until = Instant::now() + CHANGES_WAIT;
+        let left = || until.saturating_duration_since(Instant::now());
+        while let Ok(account) = left_drafts.recv_timeout(left()) {
+            // The count without it, as it shows here.
+            self.keep_tally(&account);
+        }
     }
 
     /// Keeps the messages of a thread just loaded, so it opens at once later, offline

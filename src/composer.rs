@@ -161,6 +161,8 @@ pub(super) struct Composer {
     pub(super) saved_messages: Vec<String>,
     /// The ids its draft had before its last save: IMAP gives it another at each one.
     pub(super) past_drafts: Vec<String>,
+    /// The threads its draft was in before its last save, likewise (`draft_thread`).
+    pub(super) past_threads: Vec<String>,
     /// When it was last known to be in Drafts, in milliseconds since 1970 (opened, or saved
     /// here): a draft gone since then that was sent at or after it went out elsewhere.
     pub(super) in_drafts_at: i64,
@@ -1393,6 +1395,7 @@ impl Nimbra {
             saved_thread: None,
             saved_messages: Vec::new(),
             past_drafts: Vec::new(),
+            past_threads: Vec::new(),
             in_drafts_at: now_ms(),
             checked_at: 0,
             save_failed: false,
@@ -3757,6 +3760,11 @@ impl Nimbra {
                 // Gmail may have put it in another thread (a draft that is not a reply gets
                 // a new one at every save): its row is listed under that one from now on.
                 if !saved.thread_id.is_empty() {
+                    if let Some(past) = composer.draft_thread()
+                        && past != saved.thread_id
+                    {
+                        composer.past_threads.push(past);
+                    }
                     composer.saved_thread = Some(saved.thread_id.clone());
                     if !composer.listed_new
                         && let Some(old) = composer.listed_as.clone()

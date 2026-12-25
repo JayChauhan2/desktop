@@ -6502,6 +6502,35 @@ fn undo_brings_back_the_copy_left_of_a_combined_row() {
 }
 
 #[test]
+fn the_shown_account_goes_and_all_inboxes_stays_with_its_undo() {
+    // Signed out, then turned off.
+    for off in [false, true] {
+        let mut app = gpui::TestAppContext::single();
+        let (_one, ids, servers, nimbra, cx) = combined_under_another_account(&mut app);
+        let in_inboxes =
+            || [("h1", 1), ("c1", 2)].map(|(id, server)| has_label(&servers[server], id, "INBOX"));
+        cx.simulate_keystrokes("e");
+        cx.run_until_parked();
+        assert_eq!(in_inboxes(), [false, false]);
+        nimbra.update(cx, |n, cx| {
+            assert_eq!(n.account_id, ids[0]);
+            if off {
+                n.turn_account_off(ids[0].clone(), cx);
+            } else {
+                n.remove_account(ids[0].clone(), cx);
+            }
+        });
+        cx.run_until_parked();
+        nimbra.read_with(cx, |n, _| assert_eq!(n.mailbox, View::ALL_INBOXES));
+        assert!(rows(&nimbra, cx).is_empty(), "off: {off}");
+        nimbra.update(cx, |n, cx| n.undo(cx));
+        cx.run_until_parked();
+        assert_eq!(in_inboxes(), [true, true], "off: {off}");
+        assert_eq!(rows(&nimbra, cx).len(), 1, "one row again, off: {off}");
+    }
+}
+
+#[test]
 fn an_open_combined_row_stays_open_as_the_copy_left() {
     let mut app = gpui::TestAppContext::single();
     let (_one, ids, _servers, nimbra, cx) = combined_under_another_account(&mut app);
