@@ -2,27 +2,13 @@
 
 ## [Unreleased]
 
-### Changed
-
-- **Signing out says what hasn't gone out yet.** Messages still waiting to be sent, and changes the server hasn't had yet, were deleted with the account without a word, and messages you had scheduled were not sent. The question before signing out now says how many there are of each, so you can wait or cancel.
-
-### Fixed
-
-- **A search of downloaded mail lists every match.** With all your mail downloaded, a common word could list two emails out of thousands, and scrolling brought no more. A search with `is:starred`, `from:` or a date could miss older emails too. Thanks, [kwinchester531](https://github.com/kwinchester531).
-- **A long search goes on past 200 emails in a folder.** On IMAP accounts, scrolling stopped there though the server had found more. Thanks, [kwinchester531](https://github.com/kwinchester531).
-- **`from:me` and `to:me` find your own mail.** They listed anyone whose name starts with "me", such as Megan, and missed your own address. Thanks, [kwinchester531](https://github.com/kwinchester531).
-- **Each Bcc recipient of an S/MIME encrypted email gets an email of their own.** Sent shows one for each of them, beside the one everyone else gets. If sending stops halfway, only those who have not got theirs yet are left to send to.
-- **Ctrl+Q and Ctrl+, work while you write.** On Linux, with the cursor in the text of a message, they did nothing. They now quit Nimbra and open Settings, as they do everywhere else.
-- **Quitting right after signing out keeps other accounts' scheduled messages.** One scheduled in an earlier version could be kept with the account you signed out of, and was lost if Nimbra closed before it was handed on.
-
-## [0.1.86] - 2026-12-25
-
 ### New
 
 - **Four more color sets.** Catppuccin, Tokyo Night, Gruvbox and Rosé Pine join Settings › Appearance › Colors, each with a light and a dark version, and Custom can start from any of them. Thanks, [MDrueke](https://github.com/MDrueke).
 
 ### Changed
 
+- **Signing out says what hasn't gone out yet.** Messages still waiting to be sent, and changes the server hasn't had yet, were deleted with the account without a word, and messages you had scheduled were not sent. The question before signing out now says how many there are of each, so you can wait or cancel.
 - **Emails take less memory and processor time on Linux.** An open email now uses about 25 to 35 MB less memory, and more than that on a computer without a graphics card. An email with a moving animation no longer keeps the processor busy.
 - Linux: Nimbra opens a little faster, and uses less memory until you open or write your first email.
 - **Nimbra opens a little sooner on Linux.** It now reads the system's fonts and checks the sandbox that emails are shown in while the window is being made, instead of before it. If that check hangs, the window no longer waits for it.
@@ -34,6 +20,12 @@
 
 ### Fixed
 
+- **A search of downloaded mail lists every match.** With all your mail downloaded, a common word could list two emails out of thousands, and scrolling brought no more. A search with `is:starred`, `from:` or a date could miss older emails too. Thanks, [kwinchester531](https://github.com/kwinchester531).
+- **A long search goes on past 200 emails in a folder.** On IMAP accounts, scrolling stopped there though the server had found more. Thanks, [kwinchester531](https://github.com/kwinchester531).
+- **`from:me` and `to:me` find your own mail.** They listed anyone whose name starts with "me", such as Megan, and missed your own address. Thanks, [kwinchester531](https://github.com/kwinchester531).
+- **Each Bcc recipient of an S/MIME encrypted email gets an email of their own.** Sent shows one for each of them, beside the one everyone else gets. If sending stops halfway, only those who have not got theirs yet are left to send to.
+- **Ctrl+Q and Ctrl+, work while you write.** On Linux, with the cursor in the text of a message, they did nothing. They now quit Nimbra and open Settings, as they do everywhere else.
+- **Quitting right after signing out keeps other accounts' scheduled messages.** One scheduled in an earlier version could be kept with the account you signed out of, and was lost if Nimbra closed before it was handed on.
 - **A check that fails once no longer shows a warning.** A slow connection, or a computer that just woke, could show "2 accounts could not be checked". Nimbra now tries again by itself, and tells you only when an account has not answered for five minutes: which one, when it was last updated, and a Try again button. The message goes away once the account answers. When you reload yourself, or an account needs signing in again, you are told right away.
 - **An assistant's answer to encrypted mail stays encrypted.** A reply or forward drafted by a connected assistant quoted the decrypted text, and was saved to the mail server, and could be sent, without encryption. It is now encrypted the way the message came, as when you answer it yourself. Thanks, [kwinchester531](https://github.com/kwinchester531).
 - **An assistant's drafts follow your Sign and Encrypt settings.** With either on for new mail in an account, a draft written by a connected assistant was left without it. It now starts the same way as a message you write yourself.
