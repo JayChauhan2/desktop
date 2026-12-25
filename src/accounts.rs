@@ -1992,7 +1992,7 @@ impl Nimbra {
 
     /// Deletes what this computer keeps of an account signed out or removed: its sign-in, its
     /// store, and its mail in the other accounts' stores. Off the main thread (keychain, disk).
-    fn wipe_account(&self, account: &str) {
+    fn wipe_account(&self, account: &str, cx: &mut Context<Self>) {
         let gone = account.to_string();
         let others: Vec<_> = self
             .settings
@@ -2001,8 +2001,12 @@ impl Nimbra {
             .filter(|a| a.id != gone && !self.is_demo())
             .map(|a| (a.id.clone(), self.store_of(&a.id)))
             .collect();
-        std::thread::spawn(move || {
+        self.change_lists(cx, move || {
             crate::notes::forget_account(&gone);
+            // Messages to send later its list still keeps for others go to their own first.
+            if !others.is_empty() {
+                let _ = super::scheduled_view::hand_over(&gone, &others);
+            }
             nimbra_core::accounts::sign_out(&gone);
             forget_previews(&gone);
             for (id, store) in others {
@@ -2045,7 +2049,7 @@ impl Nimbra {
             return;
         }
         self.abandon_sends(&account);
-        self.wipe_account(&account);
+        self.wipe_account(&account, cx);
         nimbra_core::accounts::remove(&mut self.settings, &account);
         crate::gmail_sorting::set(&account, false);
         self.detach_account(&account, cx);
@@ -2174,9 +2178,7 @@ impl Nimbra {
         self.pending.forget_account(account);
         self.pruned.retain(|(_, of), _| of != account);
         let message = self.undo_message.take_if(|((_, of), _)| of == account);
-        let unscheduled = self.undo_unscheduled.take_if(|(keeper, item)| {
-            keeper == account || item.account.as_deref() == Some(account)
-        });
+        let unscheduled = self.undo_unscheduled.take_if(|(of, _)| of == account);
         let in_place = self.undo_in_place.take_if(|threads| {
             threads.retain(|thread| thread.account != account);
             threads.is_empty()
@@ -2250,7 +2252,7 @@ impl Nimbra {
             return;
         }
         self.abandon_sends(&account);
-        self.wipe_account(&account);
+        self.wipe_account(&account, cx);
         self.settings.accounts.retain(|a| a.id != account);
         self.settings.muted_accounts.remove(&account);
         self.settings.off_accounts.remove(&account);
@@ -2555,12 +2557,18 @@ fn check_shared_mailbox(
 }
 
 /// Empties an account's record store and mail database (`clear_kept_of`, and Clear all for
-/// the accounts turned off), keeping the picture the user chose.
+/// the accounts turned off), keeping the picture the user chose and the messages to send
+/// later, with the records of those on their way.
 fn clear_store(store: &Arc<crate::store::Store>) {
-    let chosen = store.load::<serde_json::Value>(nimbra_core::accounts::CHOSEN_PHOTO);
+    let mut names = store.names(super::scheduled_view::SENDING);
+    names.extend([nimbra_core::accounts::CHOSEN_PHOTO, "scheduled"].map(String::from));
+    let kept: Vec<_> = names
+        .into_iter()
+        .filter_map(|name| Some((store.load::<serde_json::Value>(&name)?, name)))
+        .collect();
     store.clear_soon();
-    if let Some(chosen) = chosen {
-        store.save_soon(nimbra_core::accounts::CHOSEN_PHOTO, chosen);
+    for (value, name) in kept {
+        store.save_soon(&name, value);
     }
     // Its database whether or not it is open: through its writer, or its files.
     nimbra_core::mailstore::clear(store);

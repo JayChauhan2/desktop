@@ -229,6 +229,9 @@ mod reader_keys_tests;
 #[path = "sample_spaces_tests.rs"]
 mod sample_spaces_tests;
 #[cfg(test)]
+#[path = "send_later_tests.rs"]
+mod send_later_tests;
+#[cfg(test)]
 #[path = "spaces_tests.rs"]
 mod spaces_tests;
 #[path = "swiping.rs"]
@@ -1293,7 +1296,7 @@ pub struct Nimbra {
     /// Messages to send later, from this Mac.
     scheduled: Vec<Scheduled>,
     /// Scheduled drafts being sent right now.
-    sending_scheduled: HashSet<String>,
+    sending_scheduled: HashSet<(String, String)>,
     /// The other accounts' send-later lists, as last read, by the account keeping each.
     scheduled_away: HashMap<String, Vec<Scheduled>>,
     /// The drafts of the scheduled messages, by (account, draft id), for Scheduled's rows.

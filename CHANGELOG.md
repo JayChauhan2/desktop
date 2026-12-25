@@ -45,6 +45,9 @@
 - **What you type in a menu no longer lands in your message.** On Linux, with a menu open over an email you were writing, its keys went into the email as well: letters and empty lines were added to it, Backspace deleted from it, and Escape asked to save the draft. On Hyprland and Sway, a time typed in Send later did the same and could be sent with the email.
 - **A wide email opens at its left edge again.** Coming back to one you had scrolled sideways could show it where you had left it, with the start of each line cut off.
 - **The mouse wheel works right after you type on Linux.** Over a message you were writing, it did nothing until you moved the pointer. The same went for scrolling a wide email sideways after moving to it with J or K.
+- **A scheduled message goes out once, at the new time you pick.** When you opened one to edit it and picked another time, it could keep the old one. If its time passed while you had it open, it could go out twice, and if you quit before your edits were saved, it could not go out at all.
+- **Signing out of one account no longer loses another's scheduled message.** Nor does Clear all in Settings. Each message is now kept with the account that sends it: turn that account off, and it leaves Scheduled and goes out once the account is on again. Changing From on a scheduled message keeps its time.
+- **Scheduled no longer goes blank.** With All inboxes shown, its messages could disappear a few seconds after you opened it, though its count stayed.
 
 ## [0.1.85] - 2026-12-24
 

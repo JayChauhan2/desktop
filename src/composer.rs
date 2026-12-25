@@ -79,6 +79,9 @@ pub(super) struct Composer {
     /// The account From is changing to (and the alias of it picked, if one was), while
     /// `kept` is read from the one it is leaving (see `Nimbra::set_compose_account`).
     pub(super) moving_to: Option<(String, Option<mail::Person>)>,
+    /// When it is to be sent, from a scheduled draft whose From changed: kept until it is
+    /// saved in its new account.
+    pub(super) moved_time: Option<i64>,
     /// Counts edits; the draft is saved a moment after the last one.
     pub(super) edits: u64,
     /// The edit count the saved draft has.
@@ -1342,6 +1345,7 @@ impl Nimbra {
             files_fold: Default::default(),
             kept: Vec::new(),
             moving_to: None,
+            moved_time: None,
             edits: 0,
             saved_edits: 0,
             after_save: None,
@@ -3806,6 +3810,11 @@ impl Nimbra {
                 false
             }
         };
+        let moved_time = composer
+            .moved_time
+            .take_if(|_| resaved.is_some())
+            .filter(|_| composer.after_save.is_none())
+            .map(|at| (at, composer.subject.read(cx).text()));
         let known = composer
             .saved_thread
             .clone()
@@ -3824,6 +3833,15 @@ impl Nimbra {
         }
         if let Some(now) = &resaved {
             self.draft_resaved(&saved_in, previous.as_deref(), now, cx);
+        }
+        if let Some((now, (at_ms, subject))) = resaved.clone().zip(moved_time) {
+            let item = Scheduled {
+                draft_id: now,
+                at_ms,
+                subject,
+                account: None,
+            };
+            self.put_waiting(&saved_in, None, Some(item), cx);
         }
         let Some(composer) = self.composer_mut(serial) else {
             return;
@@ -5656,6 +5674,15 @@ impl Nimbra {
         composer.saved_as = SavedAs::default();
         let serial = composer.serial;
         let moved = composer.draft_id.take();
+        // A scheduled one keeps its time, in the new account's list once it is saved there.
+        let from = old.as_deref().unwrap_or(&self.account_id);
+        let waiting = moved.as_ref().and_then(|id| self.waiting_for(from, id));
+        if let Some(w) = waiting {
+            if let Some(composer) = &mut self.compose {
+                composer.moved_time = Some(w.item.at_ms);
+            }
+            self.drop_schedule(&w, cx);
+        }
         if let (Some(draft), Some(client)) = (moved.clone(), old_client) {
             std::thread::spawn(move || {
                 if let Err(error) = client.delete_draft(&draft)
@@ -5665,6 +5692,9 @@ impl Nimbra {
                 }
             });
         }
+        let Some(composer) = &mut self.compose else {
+            return;
+        };
         if moved.is_some() || composer.saving {
             // Unsaved in the new account: it counts as an edit, so it is saved there.
             composer.edits += 1;

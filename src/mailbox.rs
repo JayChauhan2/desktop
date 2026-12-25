@@ -1004,9 +1004,10 @@ impl Nimbra {
         if self.mailbox.base() == View::Search {
             return;
         }
-        // All inboxes cannot be patched from one feed: list it again.
+        // All inboxes cannot be patched from one feed: list it again (Scheduled from the
+        // lists here).
         if self.mailbox.is_every() {
-            self.fetch_every(cx);
+            self.fetch_inbox(cx);
             self.checks.quiet();
             return;
         }
@@ -2417,8 +2418,8 @@ impl Nimbra {
 
     /// The accounts that are not shown: their change feeds are read on the same schedule
     /// as the shown one's, and as soon as a server says something changed (`listen_away`),
-    /// for notifications, unread counts and All inboxes; and the snoozes and scheduled
-    /// sends kept in their stores are carried out when due.
+    /// for notifications, unread counts and All inboxes; and the snoozes kept in their
+    /// stores are woken when due.
     pub(super) fn watch_other_accounts(&mut self, cx: &mut Context<Self>) {
         const EVERY: Duration = Duration::from_secs(30);
         cx.spawn(async move |this, cx| {
@@ -2500,10 +2501,9 @@ impl Nimbra {
                     let task = Self::start_check(&this, cx, id.clone(), client, told.clone());
                     active.insert(id, task);
                 }
-                // What the other accounts' stores sent meanwhile leaves Scheduled: read each
-                // time, without waiting on the checks still out.
-                this.update(cx, |this, cx| this.read_scheduled_away(cx))
-                    .ok();
+                // The send-later lists, without waiting on the checks: one read as its store
+                // opened may lack what `hand_over` gave it meanwhile.
+                this.update(cx, |this, cx| this.reread_scheduled(cx)).ok();
             }
         })
         .detach();
@@ -2549,7 +2549,7 @@ impl Nimbra {
                 .get(&id)
                 .is_some_and(|now| Arc::ptr_eq(now, &client));
             (still_away && this.cooling_left(&id).is_none()).then(|| {
-                // A store can hold scheduled mail for another account.
+                // A store can hold another account's snoozes.
                 let mut connected = this.others.clone();
                 if let Some(client) = &this.connection {
                     connected.insert(this.account_id.clone(), client.clone());
@@ -2653,30 +2653,28 @@ impl Nimbra {
                 let faces = faces_by_thread(&news, pictures.as_ref());
                 (news, faces)
             });
-            // Snoozes and scheduled sends kept with this account, and how
-            // many of those may have gone without the server saying so.
-            let mut unsure = 0;
-            let mut scheduled_changed = false;
-            let woken = store.as_ref().map_or_else(Vec::new, |store| {
-                nimbra_core::snooze::carry_out_due_with_report(
-                    &account,
-                    store,
-                    &connected,
-                    || writes.begin(),
-                    |report| {
-                        scheduled_changed = true;
-                        if report == scheduled::SendReport::Unknown {
-                            unsure += 1;
-                        }
-                    },
-                )
-            });
-            let woken = (woken, unsure, scheduled_changed);
+            // Snoozes kept with this account. `send_due` sends its scheduled mail: it knows
+            // what is being edited.
+            let mut woken = Vec::new();
+            if let Some(store) = &store {
+                use nimbra_core::snooze;
+                for item in snooze::due(&snooze::list(store), chrono::Utc::now().timestamp_millis())
+                {
+                    let whose = item.mail.account.as_ref().unwrap_or(&account);
+                    let Some(client) = connected.get(whose) else {
+                        continue; // not connected: later
+                    };
+                    let _working = writes.begin();
+                    if matches!(snooze::wake_kept(store, &**client, &item), Ok(true)) {
+                        woken.push(item);
+                    }
+                }
+            }
             anyhow::Ok((at, alerts, changed, unread, woken, rows, counts))
         })
         .await;
-        // What its store did (snoozes woken, scheduled mail sent) is done whatever its
-        // connection is by now; only the feed's answer belongs to the one that asked.
+        // What its store did (snoozes woken) is done whatever its connection is by now;
+        // only the feed's answer belongs to the one that asked.
         let (checked, kept) = match checked {
             Ok((at, alerts, changed, unread, kept, rows, counts)) => {
                 (Ok((at, alerts, changed, unread, rows, counts)), Some(kept))
@@ -2722,19 +2720,12 @@ impl Nimbra {
                 }
             }
             // Still signed in, whichever connection it has now.
-            if let Some((woken, unsure, scheduled_changed)) = kept
+            if let Some(woken) = kept
                 && this.keeps(&id)
             {
-                if scheduled_changed {
-                    this.read_scheduled_away(cx);
-                }
                 if !woken.is_empty() {
                     // Its store's list changed: the chips and Snoozed follow it.
                     this.reread_snoozed_of(id.clone(), cx);
-                }
-                // Never sent again by itself: in Drafts, off the schedule.
-                if unsure > 0 {
-                    this.tell_failure(t!("scheduling-maybe-sent", n = unsure));
                 }
                 // In its inbox (and All inboxes) now, not at the next check, and
                 // counted: the unread number above was read before it woke.
