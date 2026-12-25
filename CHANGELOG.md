@@ -6,6 +6,8 @@
 
 - **A bank's tax number is no longer shown as a verification code.** Emails from OTP Bank could show the Verification code card with the company number from their footer, as the bank's name was read as "one-time password". Real codes still show.
 
+- **The Draft label on an open message is no longer cut off.** When there was little room beside the sender's name, only part of the label showed. The name now fades out in front of it, and in a very narrow window the label shrinks to its icon.
+
 ## [0.1.86] - 2026-12-25
 
 ### New
