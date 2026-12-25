@@ -630,6 +630,7 @@ impl Nimbra {
                 let linked = crate::mcp::linked(
                     &self.settings,
                     |id| self.client_for(Some(id)),
+                    |id| self.new_protection(id),
                     |id| self.leaving_later(id),
                 );
                 let _ = answer.send(linked);

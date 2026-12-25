@@ -54,10 +54,12 @@ pub struct About<'a> {
     pub date: String,
 }
 
-/// The message to save as a draft.
+/// The message to save as a draft. `defaults`: what the account's new mail asks for (Sign,
+/// Encrypt), as in the composer.
 pub fn outgoing(
     settings: &Settings,
     account: &AccountRef,
+    defaults: Protection,
     asked: &Asked,
     about: Option<&About>,
 ) -> Result<Outgoing, String> {
@@ -137,16 +139,17 @@ pub fn outgoing(
         .default_signature_from(&account.id, from.as_ref().map(|p| p.address.as_str()))
         .map(|s| s.full_html())
         .filter(|html| !html.trim().is_empty());
-    // An answer to mail that came encrypted goes encrypted, as it came (as the composer has
-    // it): it quotes what it answers, and a forward carries its files.
+    // As the account's new mail asks. An answer to mail that came encrypted goes encrypted
+    // too, in the standard it came in (as the composer has it, Sign kept only within one
+    // standard): it quotes what it answers, and a forward carries its files.
     let protection = about
         .filter(|_| asked.kind != Kind::New)
         .map(|about| &about.message.security)
         .filter(|security| security.encryption == Encryption::Decrypted)
-        .map_or_else(Protection::default, |security| Protection {
+        .map_or(defaults, |security| Protection {
+            sign: defaults.sign && defaults.scheme == security.scheme,
             encrypt: true,
             scheme: security.scheme,
-            ..Default::default()
         });
     Ok(Outgoing {
         to: to.join(", "),
@@ -341,7 +344,14 @@ mod tests {
             subject: Some("Lunch".into()),
             body: "Tomorrow?\n\nBest".into(),
         };
-        let out = outgoing(&Settings::default(), &account(), &asked, None).unwrap();
+        let out = outgoing(
+            &Settings::default(),
+            &account(),
+            Protection::default(),
+            &asked,
+            None,
+        )
+        .unwrap();
         assert_eq!(out.to, "ana@example.com");
         assert_eq!(out.subject, "Lunch");
         assert_eq!(out.body, "Tomorrow?\n\nBest");
@@ -366,13 +376,74 @@ mod tests {
             message: &message,
             date: "Tue".into(),
         };
-        let out = outgoing(&Settings::default(), &account(), &asked, Some(&about)).unwrap();
+        let out = outgoing(
+            &Settings::default(),
+            &account(),
+            Protection::default(),
+            &asked,
+            Some(&about),
+        )
+        .unwrap();
         assert_eq!(out.subject, "Re: Subject t1");
         assert!(out.to.contains("t1@example.com"), "{}", out.to);
         assert_eq!(out.cc, "boss@example.com");
         if !message.message_id.is_empty() {
             assert_eq!(out.reply.as_ref().unwrap().thread_id, "t1");
         }
+    }
+
+    #[test]
+    fn a_draft_asks_for_what_the_accounts_new_mail_does() {
+        use nimbra_core::protection::Scheme;
+        let mut source = message();
+        let asked = |kind| Asked {
+            kind,
+            to: vec!["ana@example.com".into()],
+            cc: Vec::new(),
+            bcc: Vec::new(),
+            subject: None,
+            body: "Yes".into(),
+        };
+        let written = |source: &Message, defaults, kind| {
+            let about = About {
+                thread_id: "t1",
+                subject: "Plan",
+                message: source,
+                date: "Tue".into(),
+            };
+            let about = (kind != Kind::New).then_some(&about);
+            outgoing(
+                &Settings::default(),
+                &account(),
+                defaults,
+                &asked(kind),
+                about,
+            )
+            .unwrap()
+            .protection
+        };
+        let signs = Protection {
+            sign: true,
+            scheme: Scheme::OpenPgp,
+            ..Default::default()
+        };
+        let both = Protection {
+            encrypt: true,
+            ..signs
+        };
+        for kind in [Kind::New, Kind::Reply, Kind::Forward] {
+            for defaults in [Protection::default(), signs, both] {
+                assert_eq!(written(&source, defaults, kind), defaults, "{kind:?}");
+            }
+        }
+        // Encrypted mail's answer keeps the account's Sign, but not in another standard.
+        source.security.encryption = Encryption::Decrypted;
+        source.security.scheme = Scheme::OpenPgp;
+        assert_eq!(written(&source, signs, Kind::Reply), both);
+        source.security.scheme = Scheme::Smime;
+        let answer = written(&source, signs, Kind::Reply);
+        assert!(answer.encrypt && !answer.sign);
+        assert_eq!(answer.scheme, Scheme::Smime);
     }
 
     #[test]
@@ -394,7 +465,14 @@ mod tests {
                 subject: None,
                 body: "Yes".into(),
             };
-            let out = outgoing(&Settings::default(), &account(), &asked, Some(&about)).unwrap();
+            let out = outgoing(
+                &Settings::default(),
+                &account(),
+                Protection::default(),
+                &asked,
+                Some(&about),
+            )
+            .unwrap();
             out.protection
         };
         for kind in [Kind::Reply, Kind::ReplyAll, Kind::Forward] {
@@ -458,7 +536,14 @@ mod tests {
                 subject: None,
                 body: "First".into(),
             };
-            let out = outgoing(&Settings::default(), &account(), &asked, Some(&about)).unwrap();
+            let out = outgoing(
+                &Settings::default(),
+                &account(),
+                Protection::default(),
+                &asked,
+                Some(&about),
+            )
+            .unwrap();
             let mut draft = reopen(&out);
             let (_, quote) = composing::draft_parts(draft.html.as_deref().unwrap()).unwrap();
             assert!(quote.contains("https://example.com/plan"));
@@ -503,7 +588,16 @@ mod tests {
             subject: None,
             body: String::new(),
         };
-        assert!(outgoing(&Settings::default(), &account(), &asked, None).is_err());
+        assert!(
+            outgoing(
+                &Settings::default(),
+                &account(),
+                Protection::default(),
+                &asked,
+                None
+            )
+            .is_err()
+        );
     }
 
     #[test]
