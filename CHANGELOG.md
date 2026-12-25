@@ -22,6 +22,7 @@
 - **Nimbra stays where it is when an assistant starts.** With Let assistants use Nimbra off and its window closed, an assistant set up to use Nimbra opened the window and put it in front of what you were doing, each time it started. Thanks, [nils-fl](https://github.com/nils-fl).
 - **An open email takes new colors right away.** With a dark theme, an email that Nimbra darkens kept its old background when you chose other colors in Settings › Appearance. On Windows and Linux, emails opened afterwards could keep it too. Thanks, [corentinclichy](https://github.com/corentinclichy).
 - **The Trash and Spam shortcut in search works on Windows and Linux.** It was Alt+Tab, which switches windows there. It is now Alt+T, and ⌥T on a Mac, where ⌥⇥ still works too. You can change it in Settings › Shortcuts.
+- **⌘K works in an empty mailbox.** With nothing in the list, such as in Spam or at Inbox zero, the command palette opened without showing, and no shortcut worked until you clicked. Thanks, [JayChauhan2](https://github.com/JayChauhan2).
 
 ## [0.1.86] - 2026-12-25
 
