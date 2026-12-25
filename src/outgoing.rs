@@ -50,6 +50,17 @@ pub(super) fn with_copy_note(
     }
 }
 
+/// Leaves in Bcc only who is in `bcc`, the message as its job has it now: S/MIME sends each
+/// Bcc recipient a message of their own first, and those who have theirs are not to be sent
+/// another when the rest failed and Send is pressed again.
+fn still_to_send(chips: &mut Vec<String>, bcc: &str) {
+    let left = mail::addresses(bcc).unwrap_or_default();
+    chips.retain(|chip| {
+        let address = mail::address_of(chip);
+        left.iter().any(|a| a.eq_ignore_ascii_case(&address))
+    });
+}
+
 /// The note `with_copy_note` adds, if any.
 fn copy_note(copy: Option<mail::SentCopy>) -> Option<SharedString> {
     match copy? {
@@ -831,8 +842,10 @@ impl Nimbra {
             // Back on screen to look at.
             (NotSent::Reopened, Some(at)) => {
                 self.sends.retain(|j| !Arc::ptr_eq(j, &job));
+                let bcc = job.mail().1.bcc.clone();
                 job.forget();
                 let composer = &mut self.parked[at].1;
+                still_to_send(&mut composer.chips[2], &bcc);
                 composer.error = Some(if mail::is_gone(&error) {
                     // Sent or deleted elsewhere: sent again only when asked again, as
                     // a new message.
@@ -2476,6 +2489,19 @@ impl Nimbra {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_message_that_comes_back_keeps_only_the_bcc_recipients_not_sent_theirs() {
+        let all = ["ana@x.test", "Ben <ben@x.test>", "carl@x.test"].map(String::from);
+        let left = |bcc: &str| {
+            let mut chips = all.to_vec();
+            still_to_send(&mut chips, bcc);
+            chips
+        };
+        assert_eq!(left("Ana@x.test, ben@x.test, carl@x.test"), all);
+        assert_eq!(left("ben@x.test, carl@x.test"), all[1..]);
+        assert!(left("").is_empty());
+    }
 
     #[test]
     fn the_scheduled_toast_says_to_keep_nimbra_open() {

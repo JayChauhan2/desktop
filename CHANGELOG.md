@@ -1,5 +1,12 @@
 # Nimbra changelog
 
+## [Unreleased]
+
+### Fixed
+
+- **A long search goes on past 200 emails in a folder.** On IMAP accounts, scrolling stopped there though the server had found more. Thanks, [kwinchester531](https://github.com/kwinchester531).
+- **Each Bcc recipient of an S/MIME encrypted email gets an email of their own.** Sent shows one for each of them, beside the one everyone else gets. If sending stops halfway, only those who have not got theirs yet are left to send to.
+
 ## [0.1.86] - 2026-12-25
 
 ### New
