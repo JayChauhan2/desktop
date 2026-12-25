@@ -1110,10 +1110,13 @@ impl Nimbra {
                     self.account_labels.insert(self.account_id.clone(), labels);
                     self.labels_whole.insert(self.account_id.clone());
                 }
-                // Its list as kept here, which is its store's (changes are handed over).
+                // Its lists as kept here, which are its store's (changes are handed over).
                 let snoozed = std::mem::take(&mut self.snoozed);
                 self.snoozed_away
                     .insert(self.account_id.clone(), (0, snoozed));
+                let scheduled = std::mem::take(&mut self.scheduled);
+                self.scheduled_away
+                    .insert(self.account_id.clone(), scheduled);
             }
         }
         self.others.remove(&id);
@@ -1166,7 +1169,10 @@ impl Nimbra {
         self.labels.clear();
         self.labels_listed = false;
         self.synced_to.clear();
-        self.scheduled.clear();
+        self.scheduled = self
+            .scheduled_away
+            .remove(&self.account_id)
+            .unwrap_or_default();
         self.sending_scheduled.clear();
         self.snoozed.clear();
         self.waking.clear();

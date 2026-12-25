@@ -230,6 +230,35 @@ fn a_scheduled_draft_given_another_time_goes_at_that_one_only() {
 }
 
 #[test]
+fn quitting_keeps_both_of_two_messages_for_the_same_time() {
+    // A draft saved again keeps its id here, as Gmail's do.
+    let fake = Fake::new("me@example.com");
+    let [first, second] = [(); 2].map(|()| draft(&fake));
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    let account = nimbra.read_with(cx, |n, _| n.account_id.clone());
+    let at = now() + DAY;
+    let drafts = [&first, &second].map(|id| mail::Provider::draft(&*fake, id).expect("the draft"));
+    nimbra.update(cx, |n, cx| {
+        n.add_scheduled(item(&first, at, None), cx);
+        let [edited, set] = drafts;
+        // Closed with edits not saved yet.
+        assert!(n.edit_draft(edited, None, cx));
+        let mut closed = n.compose.take().expect("the draft open");
+        closed.edits += 1;
+        n.parked.push((Parked::Closing, closed));
+        // Just set for the same time.
+        assert!(n.edit_draft(set, None, cx));
+        let composer = n.compose.as_mut().expect("the draft open");
+        composer.after_save = Some(composer::After::Schedule(at));
+        n.finish_before_quit(cx);
+    });
+    let mut kept: Vec<_> = listed(&account).into_iter().map(|s| s.0).collect();
+    kept.sort();
+    assert_eq!(kept, [first, second]);
+}
+
+#[test]
 fn a_scheduled_draft_keeps_its_time_from_another_account() {
     let servers = servers();
     let id = draft(&servers[0]);

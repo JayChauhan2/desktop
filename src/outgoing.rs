@@ -1000,13 +1000,19 @@ impl Nimbra {
     /// Drafts; and what is on its way is waited for.
     pub(super) fn finish_before_quit(&mut self, cx: &mut Context<Self>) {
         let deadline = std::time::Instant::now() + QUIT_WAIT;
-        let leaving = self.leaving(cx);
-        // Scheduled already: kept under the draft id that their save here may change.
-        let rescheduled = leaving.unfinished.iter().filter_map(|item| {
-            let (account, own, _) = item.later.as_ref()?;
+        let mut leaving = self.leaving(cx);
+        // Scheduled already: the entry each has now, and the time of the one its save here
+        // makes, which no other has: a millisecond or so later.
+        let waiting = self.waiting(true);
+        let mut times: HashSet<i64> = waiting.iter().map(|w| w.item.at_ms).collect();
+        let rescheduled = leaving.unfinished.iter_mut().filter_map(|item| {
+            let (account, own, new) = item.later.as_mut()?;
+            while !times.insert(new.at_ms) {
+                new.at_ms += 1;
+            }
             let old = self.waiting_for(account, &item.job.mail().0?)?;
             let keeper = self.store_of(&old.keeper)?;
-            Some((item.job.clone(), own.clone()?, keeper, old.item))
+            Some((new.at_ms, own.clone()?, keeper, old.item.draft_id))
         });
         let rescheduled: Vec<_> = rescheduled.collect();
         let written = crate::store::flush(std::time::Instant::now());
@@ -1028,14 +1034,13 @@ impl Nimbra {
         if !leaving.is_empty() {
             leaving.finish(deadline);
         }
-        // Those saved anew are kept twice, with the same time: the new one stays. One whose
-        // save did not work keeps the entry it had.
-        let known = self.waiting(true).into_iter().map(|w| w.item.draft_id);
-        let known: HashSet<_> = known.collect();
-        for (job, own, keeper, old) in rescheduled {
-            let new = |kept: &Scheduled| kept.at_ms == old.at_ms && !known.contains(&kept.draft_id);
-            if job.stage() == Stage::Over && scheduled::list(&own).iter().any(new) {
-                scheduled::remove(&keeper, &old.draft_id).ok();
+        // The entry each had goes once its new one is there: not when its save did not work, nor
+        // when the draft kept its id, as Gmail's do, and the new one took its place.
+        for (at_ms, own, keeper, old) in rescheduled {
+            let one_list = Arc::ptr_eq(&own, &keeper);
+            let new = |kept: &Scheduled| kept.at_ms == at_ms && !(one_list && kept.draft_id == old);
+            if scheduled::list(&own).iter().any(new) {
+                scheduled::remove(&keeper, &old).ok();
             }
         }
         // What was handed to the writers, the settings and the records, is on disk first.
