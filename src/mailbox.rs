@@ -4431,13 +4431,19 @@ impl Nimbra {
                     async move {
                         let _working = working;
                         // A row of one message (conversations off) names its thread.
-                        client
-                            .draft_for_thread(mail::thread_of_row(&thread))
-                            .and_then(|draft| client.delete_draft(&draft.id))
+                        let draft = client.draft_for_thread(mail::thread_of_row(&thread))?;
+                        let deleted = client.delete_draft(&draft.id);
+                        anyhow::Ok((draft.id, deleted))
                     }
                 })
                 .await;
             this.update(cx, |this, cx| {
+                // Off the schedule too, whatever the server said: IMAP keeps the text read
+                // above in memory, and would send it at its time.
+                let result = result.and_then(|(draft, deleted)| {
+                    this.draft_used(&account, &draft, cx);
+                    deleted
+                });
                 this.tally.touch(&account);
                 this.recount_drafts_soon(&account, cx);
                 if let Err(error) = result

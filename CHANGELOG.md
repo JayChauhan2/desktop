@@ -51,6 +51,7 @@
 - **A wide email opens at its left edge again.** Coming back to one you had scrolled sideways could show it where you had left it, with the start of each line cut off.
 - **The mouse wheel works right after you type on Linux.** Over a message you were writing, it did nothing until you moved the pointer. The same went for scrolling a wide email sideways after moving to it with J or K.
 - **A scheduled message goes out at the new time you pick.** When you opened one to edit it and picked another time, it could keep the old one. If its time passed while you had it open, it could go out twice, and if you quit before your edits were saved, it could not go out at all.
+- **A scheduled message you discard from Drafts is never sent.** Discarded from its row in Drafts, it could still go out at its time on IMAP accounts. Discarding it now takes it off the schedule, as Discard in the message itself did, and Undo leaves it scheduled.
 - **Send later is kept by the account that sends.** Signing out of another account, or Clear all in Settings, could lose a scheduled message. Turning an account off could hold back another's, and one message could take the place of another account's: neither happens to messages you schedule from now on. Changing From on a scheduled message now keeps its time. Messages of an account you turn off leave Scheduled, and go out once it is on again.
 - **Scheduled stays filled with All inboxes shown.** The list went blank after a few seconds, while the sidebar still counted its messages.
 

@@ -305,3 +305,52 @@ fn nothing_scheduled_goes_out_while_it_is_edited_or_being_sent() {
     wait(cx, Duration::from_secs(20));
     assert_eq!(sent(&fake).len(), 1);
 }
+
+/// A scheduled draft discarded from its row in Drafts, then what is still scheduled once
+/// Undo is over, on screen and on disk.
+fn scheduled_after_discarding_its_row(undone: bool) -> [usize; 2] {
+    let fake = Fake::new("me@example.com");
+    fake.add_message("t1", "m1", &["DRAFT"], now() - 60_000);
+    let outgoing = mail::Outgoing {
+        to: "mira@example.com".into(),
+        subject: "Lunch".into(),
+        reply: Some(mail::ReplyTo {
+            thread_id: "t1".into(),
+            message_id: "<m1@example.com>".into(),
+            references: Vec::new(),
+        }),
+        ..Default::default()
+    };
+    let id = mail::Provider::save_draft(&*fake, None, &outgoing)
+        .expect("saved")
+        .id;
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    let account = nimbra.read_with(cx, |n, _| n.account_id.clone());
+    nimbra.update(cx, |n, cx| {
+        n.add_scheduled(item(&id, now() + DAY, None), cx);
+        n.select_mailbox(View::Drafts, cx);
+    });
+    wait(cx, Duration::from_secs(1));
+    nimbra.update(cx, |n, cx| {
+        n.selected = n.row_of("t1", &account).expect("in Drafts");
+        n.remove_selected(mail::Change::Trash, cx);
+        if undone {
+            n.undo(cx);
+        }
+    });
+    wait(cx, Duration::from_secs(10));
+    assert_eq!(fake.drafts.lock().unwrap().is_empty(), !undone);
+    let shown = nimbra.read_with(cx, |n, _| n.waiting(true).len());
+    [shown, listed(&account).len()]
+}
+
+#[test]
+fn a_scheduled_draft_discarded_from_its_row_is_off_the_schedule() {
+    assert_eq!(scheduled_after_discarding_its_row(false), [0, 0]);
+}
+
+#[test]
+fn a_scheduled_draft_whose_discard_is_undone_stays_scheduled() {
+    assert_eq!(scheduled_after_discarding_its_row(true), [1, 1]);
+}
