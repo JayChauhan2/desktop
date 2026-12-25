@@ -3704,6 +3704,21 @@ impl Nimbra {
         self.menu_window.is_some() || self.menu_inline.is_some()
     }
 
+    /// Whether an open menu has the keys pressed in `window`: one drawn there (a Space's or
+    /// Home's, in the main one), or a pop-up that takes those of every window. A Space
+    /// deleted in Settings leaves its menu set, with nothing drawn (`space_menu_view`).
+    #[cfg(target_os = "linux")]
+    pub(super) fn menu_has_keys(&self, window: &Window, cx: &App) -> bool {
+        let main = matches!(window.root::<Nimbra>(), Some(Some(_)));
+        let space = self
+            .space_menu
+            .as_ref()
+            .is_some_and(|menu| self.settings.spaces.iter().any(|s| s.id == menu.id));
+        crate::popup::has_keys(cx)
+            || !self.inline_menu_in(window.window_handle()).is_empty()
+            || main && (space || self.home_menu.is_some())
+    }
+
     /// Actions is the menu open.
     pub(super) fn queue_open(&self, cx: &App) -> bool {
         let shown = match (&self.menu_window, &self.menu_inline) {
@@ -4562,6 +4577,10 @@ impl Nimbra {
         cx.defer(move |cx| {
             host.update(cx, |_, window, cx| {
                 this.update(cx, |n, cx| {
+                    // The row's menu closed meanwhile: nothing opens beside it.
+                    if !n.menu_open() {
+                        return;
+                    }
                     n.sub_at = Some((left, left + width, row_top));
                     n.sub_keys = keys;
                     n.targets_for = Some(rows);

@@ -3104,6 +3104,13 @@ impl Nimbra {
                     nimbra.update(cx, |n, cx| n.open_email_menu(menu, window, cx))
                 });
             });
+            // An open menu's keys never reach the message being written.
+            let nimbra = cx.weak_entity();
+            crate::webview::wpe::set_menu_keys(move |window, cx| {
+                nimbra
+                    .upgrade()
+                    .is_some_and(|n| n.read(cx).menu_has_keys(window, cx))
+            });
         }
         // NIMBRA_SCREEN=draft opens a sample draft in the composer (screenshots).
         if screen == "draft" {
@@ -6139,7 +6146,9 @@ impl Nimbra {
             // The node that holds keyboard focus in the main window: it needs a role to be
             // in the tree, or GPUI ignores the selected row's `aria_active_descendant`.
             .role(gpui::Role::Group)
-            // A Space's menu takes the arrows, Return and Esc before anything else does.
+            // A Space's menu takes the arrows, Return and Esc before anything else does. Also
+            // when the message editor has stopped the key: GPUI still calls the first key
+            // listener on the way to the focus, so this one stays first.
             .capture_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
                 if (this.space_menu.is_some() && this.space_menu_key(&event.keystroke, cx))
                     || (this.home_menu.is_some() && this.home_menu_key(&event.keystroke, cx))

@@ -356,6 +356,12 @@ impl WpeEditor {
                 return;
             };
             let keystroke = &event.keystroke;
+            // An open menu's, which hears it even so. Left to the window, a letter would run
+            // a shortcut (A: Reply all).
+            if super::menu_has_keys(window, cx) {
+                cx.stop_propagation();
+                return;
+            }
             if keys::pastes(keystroke) {
                 seed_clipboard(cx);
             }
@@ -845,17 +851,20 @@ impl gpui::InputHandler for Input {
         Some(String::from_utf16_lossy(&units[range]))
     }
 
-    /// Committed text, or (empty) the composition dropped.
+    /// Committed text, or (empty) the composition dropped. Under an open menu, only what
+    /// was being composed before it opened.
     fn replace_text_in_range(
         &mut self,
         _: Option<Range<usize>>,
         text: &str,
-        _: &mut Window,
-        _: &mut App,
+        window: &mut Window,
+        cx: &mut App,
     ) {
         let composing = self.0.preedit.take().is_some();
         if !text.is_empty() {
-            self.0.commit(text);
+            if composing || !super::menu_has_keys(window, cx) {
+                self.0.commit(text);
+            }
         } else if composing {
             self.0.preedit("", 0);
         }
@@ -866,13 +875,16 @@ impl gpui::InputHandler for Input {
         _: Option<Range<usize>>,
         text: &str,
         selected: Option<Range<usize>>,
-        _: &mut Window,
-        _: &mut App,
+        window: &mut Window,
+        cx: &mut App,
     ) {
         if text.is_empty() {
             if self.0.preedit.take().is_some() {
                 self.0.preedit("", 0);
             }
+            return;
+        }
+        if self.0.preedit.borrow().is_none() && super::menu_has_keys(window, cx) {
             return;
         }
         let (cursor, chars) = preedit_cursor(text, selected);
