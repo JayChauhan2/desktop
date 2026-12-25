@@ -353,7 +353,11 @@ impl Nimbra {
         work: impl FnOnce() + Send + 'static,
     ) {
         let (done, changed) = futures::channel::oneshot::channel();
+        // Quitting gives it a moment: cut short at a sign-out, a message kept for another
+        // account would go with the one signed out.
+        let working = self.changing.begin();
         std::thread::spawn(move || {
+            let _working = working;
             work();
             done.send(()).ok();
         });

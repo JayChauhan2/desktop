@@ -354,3 +354,20 @@ fn a_scheduled_draft_discarded_from_its_row_is_off_the_schedule() {
 fn a_scheduled_draft_whose_discard_is_undone_stays_scheduled() {
     assert_eq!(scheduled_after_discarding_its_row(true), [1, 1]);
 }
+
+#[test]
+fn quitting_right_after_signing_out_keeps_what_it_kept_for_another() {
+    let servers = servers();
+    let at = now() + DAY;
+    let mut app = gpui::TestAppContext::single();
+    let (_one, accounts, nimbra, cx) = launched_after(&mut app, &servers, |accounts| {
+        let store = Store::open(&accounts[1]).expect("its store");
+        scheduled::add(&store, item("d1", at, Some(&accounts[2]))).expect("scheduled");
+    });
+    cx.run_until_parked();
+    nimbra.update(cx, |n, cx| {
+        n.remove_account(accounts[1].clone(), cx);
+        n.finish_before_quit(cx);
+    });
+    assert_eq!(listed(&accounts[2]), [("d1".to_string(), at, None)]);
+}

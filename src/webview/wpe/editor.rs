@@ -362,6 +362,10 @@ impl WpeEditor {
                 cx.stop_propagation();
                 return;
             }
+            // Quit and Settings mean nothing in text: the app runs them.
+            if keys::is_apps(keystroke, cx) {
+                return;
+            }
             if keys::pastes(keystroke) {
                 seed_clipboard(cx);
             }

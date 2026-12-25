@@ -159,6 +159,10 @@ use news_sheet::NewsSheet;
 mod threads;
 use threads::*;
 
+// What signing out of an account would lose.
+#[path = "unsent.rs"]
+mod unsent;
+
 // The action queue: the list header's pill and Actions (`Menu::Queue`).
 #[path = "queue.rs"]
 mod queue;
