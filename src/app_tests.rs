@@ -6753,6 +6753,11 @@ fn a_message_menu_left_open_acts_on_its_message_once_a_newer_one_comes() {
 /// Opens a conversation with `labels` in `view`, with Load remote images on, and says
 /// whether its images load as it opens, and whether they do as it is printed.
 fn images_load_in(view: View, labels: &[&str]) -> (bool, bool) {
+    images_load(view, labels, Default::default())
+}
+
+/// The same, for mail that came protected as `security` says.
+fn images_load(view: View, labels: &[&str], security: crate::smime::Security) -> (bool, bool) {
     let mut app = gpui::TestAppContext::single();
     let fake = Fake::new("me@example.com");
     fake.add(Fake::thread("t1", labels, 1));
@@ -6769,6 +6774,7 @@ fn images_load_in(view: View, labels: &[&str]) -> (bool, bool) {
         assert_eq!(mail.id.as_deref(), Some("t1"));
         mail.loaded = true;
         mail.html = Some("<img src=\"https://track.example/seen.gif\">".into());
+        mail.header.security = security;
         cx.notify();
     });
     cx.run_until_parked();
@@ -6789,6 +6795,21 @@ fn remote_images_wait_in_spam_with_load_remote_images_on() {
 #[test]
 fn remote_images_wait_in_trash_where_deleted_spam_goes() {
     assert_eq!(images_load_in(View::Trash, &["TRASH"]), (false, false));
+}
+
+/// S/MIME encryption can be changed on the way without a trace, so that an image's address
+/// carries the text to someone else (EFAIL). OpenPGP's is refused when it was changed.
+#[test]
+fn remote_images_wait_in_mail_decrypted_with_smime() {
+    use crate::smime::{Encryption, Scheme, Security};
+    let decrypted = |scheme| Security {
+        encryption: Encryption::Decrypted,
+        scheme,
+        ..Default::default()
+    };
+    let load = |scheme| images_load(View::Inbox, &["INBOX"], decrypted(scheme));
+    assert_eq!(load(Scheme::Smime), (false, false));
+    assert_eq!(load(Scheme::OpenPgp), (true, true));
 }
 
 #[test]

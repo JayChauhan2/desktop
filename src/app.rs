@@ -1897,9 +1897,9 @@ pub struct Nimbra {
     mail_views: crate::mail_views::MailViews,
     /// The hidden web view that print jobs are laid out in, always light.
     print_view: Option<HtmlView>,
-    /// The thread the original view last showed, so another starts with its own images
-    /// setting.
-    html_shown: Option<String>,
+    /// The thread the original view last showed, and whether a message of it could be changed
+    /// on the way (`reading::changeable`): another starts with its own images setting.
+    html_shown: Option<(String, bool)>,
     /// The messages whose quoted history is shown ("•••"), by key (`message_key`).
     history_shown: HashSet<String>,
     /// The messages shown light in the dark theme (a message's ⋯, "View in light mode"),
