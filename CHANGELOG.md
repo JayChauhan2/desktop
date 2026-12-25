@@ -68,6 +68,8 @@
 - **Scheduled stays filled with All inboxes shown.** The list went blank after a few seconds, while the sidebar still counted its messages.
 - **A draft you delete stays deleted if you quit right after.** Deleted from the list in Drafts, it was back for good if you quit while Undo could still bring it back. One discarded from the message you were writing could show in Drafts again the next time Nimbra opened, until the server had answered.
 - **All inboxes stays open when the account last shown leaves.** Signing out of it, or turning it off, took you to another account's Inbox, and Undo no longer brought back what you had just archived or deleted in your other accounts.
+- **What you type in To right after starting a new message is there on Windows.** In the first message after Nimbra started, the keyboard went to the message's text while its editor loaded, and the address you typed was lost.
+- **Clicks made while an email opens count on Windows.** One made just as an email was loading could do nothing, so you had to click again.
 
 ## [0.1.85] - 2026-12-24
 

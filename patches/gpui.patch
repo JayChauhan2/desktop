@@ -6825,7 +6825,7 @@ index 9c55262ce920a58b6c395b9528460abd9e7a2073..cb471f1ab8d9c463d983310357b00831
      fn tab_intervals_are_cached_by_font_and_size() -> Result<()> {
          let fonts = DirectWriteTextSystem::new()?;
 diff --git a/third_party/gpui/gpui_platform_windows/src/events.rs b/third_party/gpui/gpui_platform_windows/src/events.rs
-index b28715e329040cff78bad8f03e398da0d3976041..1a763056c17e5c32d2b7f2eb2ad25186b6ad8adb 100644
+index b28715e329040cff78bad8f03e398da0d3976041..0baa7d0aaf741439cfd88c1bb78acf96d999d1ce 100644
 --- a/third_party/gpui/gpui_platform_windows/src/events.rs
 +++ b/third_party/gpui/gpui_platform_windows/src/events.rs
 @@ -30,6 +30,8 @@ pub(crate) const WM_GPUI_KEYBOARD_LAYOUT_CHANGED: u32 = WM_GPUI_FORCE_UPDATE_WIN
@@ -6837,7 +6837,7 @@ index b28715e329040cff78bad8f03e398da0d3976041..1a763056c17e5c32d2b7f2eb2ad25186
  
  const SIZE_MOVE_LOOP_TIMER_ID: usize = 1;
  
-@@ -88,17 +90,47 @@ impl WindowsWindowInner {
+@@ -88,17 +90,54 @@ impl WindowsWindowInner {
          lparam: LPARAM,
      ) -> LRESULT {
          let handled = match msg {
@@ -6851,6 +6851,13 @@ index b28715e329040cff78bad8f03e398da0d3976041..1a763056c17e5c32d2b7f2eb2ad25186
 +                Some(0)
 +            }
 +            WM_NCRBUTTONUP | WM_SYSCOMMAND
++                if crate::platform::after_hold(handle, msg, wparam, lparam) =>
++            {
++                Some(0)
++            }
++            // Nimbra: so does a click in the window, which the app would never hear of.
++            WM_LBUTTONDOWN | WM_LBUTTONUP | WM_RBUTTONDOWN | WM_RBUTTONUP | WM_MBUTTONDOWN
++            | WM_MBUTTONUP | WM_XBUTTONDOWN | WM_XBUTTONUP
 +                if crate::platform::after_hold(handle, msg, wparam, lparam) =>
 +            {
 +                Some(0)
@@ -6886,7 +6893,7 @@ index b28715e329040cff78bad8f03e398da0d3976041..1a763056c17e5c32d2b7f2eb2ad25186
              WM_GETMINMAXINFO => self.handle_get_min_max_info_msg(lparam),
              WM_ENTERSIZEMOVE | WM_ENTERMENULOOP => self.handle_size_move_loop(handle),
              WM_EXITSIZEMOVE | WM_EXITMENULOOP => self.handle_size_move_loop_exit(handle),
-@@ -223,7 +255,7 @@ impl WindowsWindowInner {
+@@ -223,7 +262,7 @@ impl WindowsWindowInner {
          Some(0)
      }
  
@@ -6895,7 +6902,7 @@ index b28715e329040cff78bad8f03e398da0d3976041..1a763056c17e5c32d2b7f2eb2ad25186
          // Minimizing and restoring both arrive as `WM_SIZE`; the deferred report
          // reads `IsIconic` at delivery, so one call covers both directions.
          self.report_visibility();
-@@ -253,6 +285,8 @@ impl WindowsWindowInner {
+@@ -253,6 +292,8 @@ impl WindowsWindowInner {
          }
  
          self.handle_size_change(new_size, scale_factor, should_resize_renderer);
@@ -6904,7 +6911,7 @@ index b28715e329040cff78bad8f03e398da0d3976041..1a763056c17e5c32d2b7f2eb2ad25186
          Some(0)
      }
  
-@@ -301,9 +335,13 @@ impl WindowsWindowInner {
+@@ -301,9 +342,13 @@ impl WindowsWindowInner {
  
      fn handle_timer_msg(&self, handle: HWND, wparam: WPARAM) -> Option<isize> {
          if wparam.0 == SIZE_MOVE_LOOP_TIMER_ID {
@@ -6921,7 +6928,7 @@ index b28715e329040cff78bad8f03e398da0d3976041..1a763056c17e5c32d2b7f2eb2ad25186
              }
              self.handle_paint_msg(handle)
          } else {
-@@ -454,6 +492,39 @@ impl WindowsWindowInner {
+@@ -454,6 +499,39 @@ impl WindowsWindowInner {
          if handled { Some(0) } else { Some(1) }
      }
  
@@ -6961,7 +6968,7 @@ index b28715e329040cff78bad8f03e398da0d3976041..1a763056c17e5c32d2b7f2eb2ad25186
      fn handle_keyup_msg(&self, wparam: WPARAM, lparam: LPARAM) -> Option<isize> {
          let Some(input) = handle_key_event(wparam, lparam, &self.state, |keystroke, _| {
              PlatformInput::KeyUp(KeyUpEvent { keystroke })
-@@ -486,7 +557,14 @@ impl WindowsWindowInner {
+@@ -486,7 +564,14 @@ impl WindowsWindowInner {
          button: MouseButton,
          lparam: LPARAM,
      ) -> Option<isize> {
@@ -6977,7 +6984,7 @@ index b28715e329040cff78bad8f03e398da0d3976041..1a763056c17e5c32d2b7f2eb2ad25186
  
          let Some(mut func) = self.state.callbacks.input.take() else {
              return Some(1);
-@@ -1540,6 +1618,17 @@ impl Drop for ImeContext {
+@@ -1540,6 +1625,17 @@ impl Drop for ImeContext {
      }
  }
  
@@ -6995,7 +7002,7 @@ index b28715e329040cff78bad8f03e398da0d3976041..1a763056c17e5c32d2b7f2eb2ad25186
  fn handle_key_event<F>(
      wparam: WPARAM,
      lparam: LPARAM,
-@@ -1855,3 +1944,9 @@ fn notify_frame_changed(handle: HWND) {
+@@ -1855,3 +1951,9 @@ fn notify_frame_changed(handle: HWND) {
          .log_err();
      }
  }
