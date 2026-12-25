@@ -18,6 +18,8 @@
 
 ### Fixed
 
+- **An assistant's answer to encrypted mail stays encrypted.** A reply or forward drafted by a connected assistant quoted the decrypted text, and was saved to the mail server, and could be sent, without encryption. It is now encrypted the way the message came, as when you answer it yourself. Thanks, [kwinchester531](https://github.com/kwinchester531).
+- **An invitation with an impossible date no longer closes Nimbra.** Opening an email with a calendar event dated hundreds of thousands of years away could end the app. Such an event is now left out. Thanks, [kwinchester531](https://github.com/kwinchester531).
 - **Selecting text scrolls the email.** Dragging a selection to the top or bottom edge of a conversation stopped there. It now scrolls on for as long as you hold the mouse button, faster the closer you are to the edge, and selects what comes into view.
 - **Unsubscribe works for lists that showed an error page.** Many lists, TikTok's among them, only take the request from a mail app. Nimbra now asks such a list directly, without opening a page, and the button then says Unsubscribed. If the list says no, the next click opens its page. Thanks, [corentinclichy](https://github.com/corentinclichy).
 - **An API key goes only to the service it was saved for.** With Another service in Settings › AI, the saved key was sent to any address typed after it, or set by a restored settings backup. It now stays with its own service, Settings says which one that is, and Nimbra asks again before mail goes to another. Thanks, [corentinclichy](https://github.com/corentinclichy).
